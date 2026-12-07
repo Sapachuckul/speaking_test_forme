@@ -13,6 +13,7 @@ h1{font-size:19px;margin:4px 0 12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
 .mu{color:var(--mu);font-size:13px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu);margin-right:4px}
+.tag.ih{border-color:var(--ok);color:var(--ok);font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
 button{font:inherit;color:var(--tx)}
 .b,.chip{padding:10px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
@@ -30,6 +31,11 @@ textarea{min-height:90px}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .stat div{background:var(--bg);padding:10px;border-radius:10px;text-align:center}
 .stat b{font-size:17px;display:block}
+.menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:8px}
+.menu-btn{padding:16px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s}
+.menu-btn:hover{border-color:var(--ac)}
+.menu-btn b{font-size:16px;display:block;margin-bottom:2px}
+.subtab{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
 details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
 </style></head><body><main><div id="nav" class="row"></div><div id="app"></div></main>
 <script>
@@ -55,6 +61,7 @@ const EN_TOPIC={
   "국내여행":"domestic travel",
   "해외여행":"overseas travel"
 };
+const KR_TOPIC=Object.fromEntries(Object.entries(EN_TOPIC).map(([k,v])=>[v,k]));
 const toEn=t=>EN_TOPIC[t]||t;
 const TY={
   1:"장소·종류 묘사(현재시제)",
@@ -84,6 +91,8 @@ const $=s=>document.querySelector(s),r=a=>a[Math.floor(Math.random()*a.length)];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 const tyTag=t=>t===0?"자기소개":t?TY[t].split("(")[0]:"직접 입력";
+const topicLabel=t=>KR_TOPIC[t]?`${KR_TOPIC[t]} (${t})`:(POOL_KR[t]||t||"기타");
+const isIHPlus=est=>est==="IH"||est==="AL";
 
 function loadArr(k){try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
 function loadObj(k){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v&&typeof v==="object"?v:null}catch(e){return null}}
@@ -97,9 +106,11 @@ const S={
   lv:7,prev:-1,
   picks:["영화 보기","공원 가기","콘서트 가기","음악 감상하기","조깅","걷기","집에서 보내는 휴가","국내여행","해외여행"],
   fSurvey:"공원 가기",fRp:"해외여행",fUnexp:"RANDOM",
+  noteTab:"growth",
   qs:[],i:0,ans:[],ph:0,sec:0,tx:"",show:false,rp:false,modeLabel:"전체 모의고사",
   hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
+  masters:loadArr("opic_masters_v1"),mFilter:"ALL",
   mined:[],
   rpUntil:Infinity,pz:0,finishing:false,urls:[]
 };
@@ -107,6 +118,7 @@ const S={
 const store=()=>{try{localStorage.setItem("opic_exam_v1",JSON.stringify(S.hist.slice(-15)))}catch(e){};syncPush()};
 const svN=()=>{try{localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}catch(e){};syncPush()};
 const svE=()=>{try{localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}catch(e){};syncPush()};
+const svM=()=>{try{localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}catch(e){};syncPush()};
 const svKey=v=>{S.key=v.trim();try{localStorage.setItem("opic_gemini_key",S.key)}catch(e){}};
 const svCustom=v=>{S.customTxt=v;try{localStorage.setItem("opic_custom_v1",v)}catch(e){}};
 
@@ -147,7 +159,7 @@ async function syncPush(manual=false){
   if(!S.ghToken) return;
   try{
     S.syncMsg="클라우드 저장 중…";updateSyncUI();
-    const payload=JSON.stringify({updatedAt:Date.now(),hist:S.hist.slice(-15),notes:S.notes,ex:S.ex,customTxt:S.customTxt});
+    const payload=JSON.stringify({updatedAt:Date.now(),hist:S.hist.slice(-15),notes:S.notes,ex:S.ex,masters:S.masters,customTxt:S.customTxt});
     const gid=await findGist();
     const url=gid?`https://api.github.com/gists/${gid}`:"https://api.github.com/gists";
     const method=gid?"PATCH":"POST";
@@ -179,10 +191,11 @@ async function syncPull(silent=false){
       if(Array.isArray(d.hist)){S.hist=d.hist;localStorage.setItem("opic_exam_v1",JSON.stringify(S.hist))}
       if(Array.isArray(d.notes)){S.notes=d.notes;localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}
       if(Array.isArray(d.ex)){S.ex=d.ex;localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}
+      if(Array.isArray(d.masters)){S.masters=d.masters;localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}
       if(typeof d.customTxt==="string"){S.customTxt=d.customTxt;localStorage.setItem("opic_custom_v1",S.customTxt)}
     }
     S.syncMsg="최신 데이터 동기화됨 ("+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+")";
-    if(!silent){setup();alert("클라우드에서 기록·이야기·표현을 불러왔습니다.")}
+    if(!silent){home();alert("클라우드에서 기록·정리본·이야기·표현을 불러왔습니다.")}
   }catch(e){
     S.syncMsg="불러오기 오류: "+e.message;
     if(!silent) alert(S.syncMsg);
@@ -194,7 +207,7 @@ function svGhToken(v){
   S.ghToken=v.trim();S.gistId="";
   try{localStorage.setItem("opic_gh_token",S.ghToken);localStorage.removeItem("opic_gist_id")}catch(e){}
   if(S.ghToken) syncPull(false);
-  else{S.syncMsg="";setup()}
+  else{S.syncMsg="";home()}
 }
 
 function updateSyncUI(){
@@ -202,7 +215,7 @@ function updateSyncUI(){
 }
 
 function exportBackup(){
-  const data={exportedAt:new Date().toISOString(),hist:S.hist,notes:S.notes,ex:S.ex,customTxt:S.customTxt};
+  const data={exportedAt:new Date().toISOString(),hist:S.hist,notes:S.notes,ex:S.ex,masters:S.masters,customTxt:S.customTxt};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
@@ -221,16 +234,28 @@ function importBackup(inp){
       if(Array.isArray(d.hist)){S.hist=d.hist;localStorage.setItem("opic_exam_v1",JSON.stringify(S.hist))}
       if(Array.isArray(d.notes)){S.notes=d.notes;localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}
       if(Array.isArray(d.ex)){S.ex=d.ex;localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}
+      if(Array.isArray(d.masters)){S.masters=d.masters;localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}
       if(typeof d.customTxt==="string"){S.customTxt=d.customTxt;localStorage.setItem("opic_custom_v1",S.customTxt)}
       syncPush(false);
       alert("백업 파일이 성공적으로 복원되었습니다!");
-      setup();
+      home();
     }catch(e){alert("올바른 백업 JSON 파일이 아닙니다.")}
   };
   reader.readAsText(f);
 }
 
-const nav=on=>{$("#nav").innerHTML=on?[["setup","시험"],["notes","이야기"],["expr","표현"],["review","기록"]].map(a=>`<button class="chip ${on===a[0]?"on":""}" onclick="${a[0]}()">${a[1]}</button>`).join(""):""};
+/* Navigation: Home + 4 Main Tabs */
+const nav=on=>{
+  if(!on){$("#nav").innerHTML="";return}
+  const tabs=[
+    ["home","홈"],
+    ["testMenu","시험"],
+    ["noteMenu","노트"],
+    ["masters",`정리본${S.masters.length?` (${S.masters.length})`:""}`],
+    ["finalTab","최종"]
+  ];
+  $("#nav").innerHTML=tabs.map(a=>`<button class="chip ${on===a[0]?"on":""}" onclick="${a[0]}()">${a[1]}</button>`).join("");
+};
 const dif=()=>Math.max(1,Math.min(6,S.prev>=0?Math.round((DIF[S.lv]*2+DIF[S.prev])/3):DIF[S.lv]));
 const live=p=>{const e=$("#live");if(e)e.textContent=S.tx+(p||"")};
 
@@ -268,6 +293,48 @@ function normFb(g){
   };
 }
 
+/* Master Script Helper (IH+ auto/manual send) */
+function makePolishedText(tx, g){
+  let out=String(tx||"").trim();
+  if(!g) return out;
+  [...(g.grammar||[]),...(g.natural||[])].forEach(fx=>{
+    if(fx&&fx.orig&&fx.fix&&out.includes(fx.orig)){
+      out=out.replace(fx.orig,fx.fix);
+    }
+  });
+  return out;
+}
+
+function pushMasterItem(it, auto=false){
+  const tx=String(it.tx||"").trim();
+  if(!tx) return false;
+  if(S.masters.some(m=>m.q===it.q && m.orig===tx)) return false;
+  const g=it.res;
+  S.masters.unshift({
+    id:Date.now()+"_"+Math.random().toString(36).slice(2,6),
+    ts:Date.now(),
+    topic:it.topic||"general",
+    t:it.t,
+    q:it.q,
+    est:g&&LV.includes(g.est)?g.est:"수동저장",
+    orig:tx,
+    polished:makePolishedText(tx,g),
+    phrases:g&&Array.isArray(g.phrases)?g.phrases:[],
+    auto
+  });
+  return true;
+}
+
+function sendToMaster(idx){
+  const it=S.items[idx];if(!it)return;
+  if(pushMasterItem(it,false)){
+    svM();
+    alert("정리본 탭에 저장되었습니다!");
+  }else{
+    alert("이미 정리본에 저장된 답변입니다.");
+  }
+}
+
 /* Learner Context for Adaptive AI Questions */
 function buildLearnerContext(){
   const cats={};
@@ -295,9 +362,9 @@ function buildLearnerContext(){
   return ctx;
 }
 
-/* setup */
-function setup(){
-  nav("setup");
+/* 0. HOME SCREEN (Minimal & Clean) */
+function home(){
+  nav("home");
   const draft=loadObj("opic_draft_v1");
   const draftBox=draft&&Array.isArray(draft.qs)&&draft.qs.length>0?`
   <div class="card" style="border-color:var(--ac)">
@@ -305,15 +372,9 @@ function setup(){
     <div class="mu">${new Date(draft.ts).toLocaleString("ko-KR")} · ${esc(draft.modeLabel||"모의시험")} · Q${(draft.i||0)+1} / ${draft.qs.length} 진행 중</div>
     <div class="row" style="margin-top:8px">
       <button class="b p" onclick="resumeDraft()">이어서 진행</button>
-      <button class="b" onclick="clearDraft();setup()">삭제</button>
+      <button class="b" onclick="clearDraft();home()">삭제</button>
     </div>
   </div>`:"";
-
-  const chips=Object.entries(ACTS).map(([g,a])=>`<div class="mu" style="margin-top:6px">${g}</div><div class="row">${a.map(x=>`<button class="chip ${S.picks.includes(x)?"on":""}" onclick="tog('${x}')">${x}</button>`).join("")}</div>`).join("");
-
-  const surveyOpts=ALL_ACTS.map(x=>`<option value="${esc(x)}" ${S.fSurvey===x?"selected":""}>${esc(x)} (${toEn(x)})</option>`).join("");
-  const rpOpts=`<optgroup label="서베이 주제">${ALL_ACTS.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup><optgroup label="돌발 상황 주제">${POOL.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("")}</optgroup>`;
-  const unexpOpts=`<option value="RANDOM" ${S.fUnexp==="RANDOM"?"selected":""}>🎲 랜덤 돌발 주제 (추천)</option>`+POOL.map(x=>`<option value="${esc(x)}" ${S.fUnexp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("");
 
   $("#app").innerHTML=`<h1>OPIc 모의시험 트레이너</h1>
   ${draftBox}
@@ -323,13 +384,13 @@ function setup(){
       <div class="mu" style="margin:6px 0">브라우저에만 저장됩니다. Google AI Studio에서 발급받은 키를 입력하세요.</div>
       <div class="row">
         <input type="password" id="akey" value="${esc(S.key)}" placeholder="AIzaSy...">
-        <button class="b p" onclick="svKey($('#akey').value);setup()">저장</button>
+        <button class="b p" onclick="svKey($('#akey').value);home()">저장</button>
       </div>
     </details>
     <hr style="border:0;border-top:1px solid var(--bd);margin:8px 0">
     <details ${S.ghToken?"":"open"}>
-      <summary><b>PC ↔ 스마트폰 동기화 & 백업</b> <span class="mu" id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨 ✓":"미설정"))}</span></summary>
-      <div class="mu" style="margin:6px 0">GitHub 토큰(gist 권한만 체크)을 양쪽 기기에 똑같이 넣으면 기록·이야기·표현이 자동 동기화됩니다.</div>
+      <summary><b>백업 불러오기 및 동기화</b> <span class="mu" id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨 ✓":"미설정"))}</span></summary>
+      <div class="mu" style="margin:6px 0">GitHub 토큰(gist 권한만 체크)을 양쪽 기기에 똑같이 넣으면 기록·정리본·노트가 자동 동기화됩니다.</div>
       <div class="row">
         <input type="password" id="ghtok" value="${esc(S.ghToken)}" placeholder="ghp_...">
         <button class="b p" onclick="svGhToken($('#ghtok').value)">연결</button>
@@ -342,10 +403,44 @@ function setup(){
       </div>
     </details>
   </div>
-  <div class="card"><b>목표 등급</b><div class="row">${LV.map((l,i)=>`<button class="chip ${S.lv===i?"on":""}" onclick="S.lv=${i};setup()">${l}</button>`).join("")}</div>
-  <div class="mu">시작 난이도 ${dif()} / 6</div>
-  <div style="margin-top:10px"><b>이전 점수 (선택)</b></div>
-  <select onchange="S.prev=+this.value;setup()"><option value="-1">없음</option>${LV.map((l,i)=>`<option value="${i}" ${S.prev===i?"selected":""}>${l}</option>`).join("")}</select></div>
+
+  <div class="card">
+    <b>목표 등급</b>
+    <div class="row">${LV.map((l,i)=>`<button class="chip ${S.lv===i?"on":""}" onclick="S.lv=${i};home()">${l}</button>`).join("")}</div>
+    <div class="mu">시작 난이도 ${dif()} / 6 · 채점 시 <b>IH 이상</b> 답변은 <b>정리본</b> 탭에 자동 저장</div>
+    <div style="margin-top:10px"><b>이전 점수 (선택)</b></div>
+    <select onchange="S.prev=+this.value;home()"><option value="-1">없음</option>${LV.map((l,i)=>`<option value="${i}" ${S.prev===i?"selected":""}>${l}</option>`).join("")}</select>
+  </div>
+
+  <div class="menu-grid">
+    <button class="menu-btn" onclick="testMenu()">
+      <b>🎙 시험</b>
+      <span class="mu">집중 3콤보 · 실전 15문항 · 내 스크립트</span>
+    </button>
+    <button class="menu-btn" onclick="noteMenu('growth')">
+      <b>📓 노트</b>
+      <span class="mu">성장 추이 · 이야기 · 표현 · 기록</span>
+    </button>
+    <button class="menu-btn" onclick="masters()">
+      <b>📑 정리본 ${S.masters.length?`(${S.masters.length})`:""}</b>
+      <span class="mu">IH 이상 주제별 완성 스크립트</span>
+    </button>
+    <button class="menu-btn" onclick="finalTab()">
+      <b>🏁 최종</b>
+      <span class="mu">최종 점검용 공간 (준비 중)</span>
+    </button>
+  </div>`;
+}
+
+/* 1. TEST TAB */
+function testMenu(){
+  nav("testMenu");
+  const chips=Object.entries(ACTS).map(([g,a])=>`<div class="mu" style="margin-top:6px">${g}</div><div class="row">${a.map(x=>`<button class="chip ${S.picks.includes(x)?"on":""}" onclick="tog('${x}')">${x}</button>`).join("")}</div>`).join("");
+  const surveyOpts=ALL_ACTS.map(x=>`<option value="${esc(x)}" ${S.fSurvey===x?"selected":""}>${esc(x)} (${toEn(x)})</option>`).join("");
+  const rpOpts=`<optgroup label="서베이 주제">${ALL_ACTS.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup><optgroup label="돌발 상황 주제">${POOL.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("")}</optgroup>`;
+  const unexpOpts=`<option value="RANDOM" ${S.fUnexp==="RANDOM"?"selected":""}>🎲 랜덤 돌발 주제 (추천)</option>`+POOL.map(x=>`<option value="${esc(x)}" ${S.fUnexp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("");
+
+  $("#app").innerHTML=`<h1>시험 · 목표 ${LV[S.lv]} (난이도 ${dif()}/6)</h1>
 
   <div class="card">
     <b>🎯 항목별 집중 테스트 (각 3문항 콤보)</b>
@@ -370,21 +465,177 @@ function setup(){
     </div>
   </div>
 
-  <div class="card"><b>전체 실전 모의고사 (서베이 기반)</b><div class="mu">일 경험 없음 · 학생 아님(수강 후 5년 이상 지남) · 가족과 주택·아파트 거주</div><div style="margin-top:8px">${chips}</div>
-  <div class="row" style="margin-top:10px"><button class="b p" onclick="start()">AI 모의시험 시작 (15문항 · 40분)</button></div>
-  ${S.hist.length||S.customTxt.trim()?`<div class="mu">✓ 누적된 모의고사/직접 입력 기록을 반영해 맞춤형 문제가 출제됩니다.</div>`:""}</div>
+  <div class="card">
+    <b>전체 실전 모의고사 (서베이 기반)</b>
+    <div class="mu">일 경험 없음 · 학생 아님(수강 후 5년 이상 지남) · 가족과 주택·아파트 거주</div>
+    <div style="margin-top:8px">${chips}</div>
+    <div class="row" style="margin-top:10px"><button class="b p" onclick="start()">AI 모의시험 시작 (15문항 · 40분)</button></div>
+    ${S.hist.length||S.customTxt.trim()?`<div class="mu">✓ 누적된 모의고사/직접 입력 기록을 반영해 맞춤형 문제가 출제됩니다.</div>`:""}
+  </div>
 
   <div class="card">
     <b>내 스크립트(질문 목록)로 모의고사 진행</b>
     <div class="mu" style="margin:4px 0 8px">연습하고 싶은 영어 질문을 <b>한 줄에 하나씩</b> 입력하세요. (입력한 질문과 답변도 AI 학습 및 분석에 반영됩니다)</div>
     <textarea id="cq" oninput="svCustom(this.value)" placeholder="예시:\nTell me about your favorite park in your neighborhood.\nWhat do you usually do when you go to the park?\nTell me about a memorable experience you had at a park.">${esc(S.customTxt)}</textarea>
     <div class="row"><button class="b p" onclick="startCustom()">입력한 질문으로 시작</button></div>
-  </div>
-  <div class="row"><button class="b" onclick="review()">기록·성장 추이</button></div>`;
+  </div>`;
 }
-function tog(x){const i=S.picks.indexOf(x);i<0?S.picks.push(x):S.picks.splice(i,1);setup()}
+function tog(x){const i=S.picks.indexOf(x);i<0?S.picks.push(x):S.picks.splice(i,1);testMenu()}
 
-/* questions */
+/* 2. NOTE TAB (Growth / Stories / Expressions / History) */
+function noteMenu(sub){
+  if(sub) S.noteTab=sub;
+  nav("noteMenu");
+  const subTabs=[
+    ["growth","성장 추이"],
+    ["stories","이야기"],
+    ["expr","표현"],
+    ["history","기록"]
+  ];
+  const bar=`<div class="subtab">${subTabs.map(t=>`<button class="chip ${S.noteTab===t[0]?"on":""}" onclick="noteMenu('${t[0]}')">${t[1]}</button>`).join("")}</div>`;
+
+  if(S.noteTab==="growth") renderGrowth(bar);
+  else if(S.noteTab==="stories") renderStories(bar);
+  else if(S.noteTab==="expr") renderExpr(bar);
+  else renderHistory(bar);
+}
+
+function examMetrics(h){
+  const ans=h.items.filter(x=>x.tx&&x.tx.trim());
+  const words=ans.reduce((s,x)=>s+x.tx.trim().split(/\s+/).length,0);
+  const avgWords=ans.length?Math.round(words/ans.length):0;
+  const graded=h.items.filter(x=>x.res&&x.res.struct);
+  const structOk=graded.filter(x=>{
+    const s=x.res.struct;
+    return [s.conclusion,s.reason,s.experience,s.closing].filter(Boolean).length>=3;
+  }).length;
+  const structPct=graded.length?Math.round(structOk/graded.length*100):0;
+  return {est:overall(h.items),avgWords,structPct};
+}
+
+function renderGrowth(bar){
+  const cats={};
+  S.hist.forEach(h=>h.items.forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1)}));
+  const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+
+  if(!S.hist.length){
+    $("#app").innerHTML=`<h1>노트 · 성장 추이</h1>${bar}<div class="card">아직 분석할 시험 기록이 없습니다. 시험을 한 번 이상 완료하면 성장 추이가 표시됩니다.</div>`;
+    return;
+  }
+  const ms=S.hist.map(examMetrics);
+  const first=ms[0],last=ms[ms.length-1];
+  const trail=ms.map(m=>m.est).filter(e=>e!=="-").join(" → ")||"-";
+  const wordDiff=last.avgWords-first.avgWords;
+  const structDiff=last.structPct-first.structPct;
+
+  $("#app").innerHTML=`<h1>노트 · 성장 추이</h1>${bar}
+  <div class="card"><b>누적 성장 요약 (${S.hist.length}회)</b>
+    <div class="mu" style="margin-top:4px">추정 등급 흐름: <b>${esc(trail)}</b></div>
+    <div class="stat">
+      <div><span class="mu">최근 추정 등급</span><b>${esc(last.est)}</b><span class="mu">목표 ${LV[S.hist[S.hist.length-1].lv]}</span></div>
+      <div><span class="mu">문항당 평균 단어</span><b>${last.avgWords}단어</b><span class="mu">${S.hist.length>1?(wordDiff>=0?"+"+wordDiff:wordDiff)+"단어":""}</span></div>
+      <div><span class="mu">두괄식 달성률</span><b>${last.structPct}%</b><span class="mu">${S.hist.length>1?(structDiff>=0?"+"+structDiff:structDiff)+"%p":""}</span></div>
+    </div>
+  </div>
+  <div class="card"><b>누적 취약 문법 유형</b>${cs.map(e=>`<div class="mu" style="margin-top:6px">${CATKR[e[0]]||e[0]} · ${e[1]}회</div><div class="bar"><i style="width:${Math.min(100,e[1]/cs[0][1]*100)}%;background:var(--bad)"></i></div>`).join("")||'<div class="mu">기록 없음</div>'}</div>`;
+}
+
+function renderStories(bar){
+  const minedHtml=S.mined.length?`<div class="card" style="border-color:var(--ac)">
+    <b>✨ 내 답변에서 발굴한 공용 에피소드 추천</b>
+    ${S.mined.map((m,idx)=>`<div class="fx" style="margin-top:8px">
+      <b>${esc(m.title)}</b>
+      <div class="mu">활용 가능 주제: ${esc(m.topics)}</div>
+      <div class="mu">키워드: ${esc(m.keywords)}</div>
+      <p style="margin:6px 0">${esc(m.story)}</p>
+      <button class="b p" onclick="saveMined(${idx})">공용 이야기에 추가</button>
+    </div>`).join("")}
+  </div>`:"";
+
+  $("#app").innerHTML=`<h1>노트 · 공용 이야기</h1>${bar}
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>내 시험 답변에서 만능 에피소드 찾기</b><div class="mu">누적된 답변들을 AI가 분석해 돌려 쓰기 좋은 경험담을 정리해 줍니다.</div></div>
+      <button class="b" id="minebtn" onclick="mineStories()">✨ 에피소드 추출</button>
+    </div>
+  </div>
+  ${minedHtml}
+  <div class="card"><input id="nt" placeholder="제목 (예: 친구와 여행 간 이야기)"><div class="mu" style="margin-top:8px">키워드</div><input id="nk" placeholder="쉼표로 구분 (예: first time, nervous, got lost, solved)"><div class="mu" style="margin-top:8px">전체 내용</div><textarea id="nf" placeholder="영어로 전체 이야기를 적어 보세요"></textarea><div class="row"><button class="b p" onclick="addNote()">저장</button></div></div>
+  ${S.notes.map((n,i)=>`<div class="card"><b>${esc(n.t)}</b><div class="mu">키워드: ${esc(n.k)||"-"}</div><p>${esc(n.f)||'<span class="mu">전체 내용 없음</span>'}</p><div class="row"><button class="b" onclick="fbNote(${i})">AI 문법 피드백</button><button class="b" onclick="delNote(${i})">삭제</button></div><div id="nf${i}">${n.g?mini(n.g):""}</div></div>`).join("")}`;
+}
+
+function renderExpr(bar){
+  const ph=[];
+  S.hist.forEach(h=>h.items.forEach(x=>{if(x.res&&Array.isArray(x.res.phrases))x.res.phrases.forEach(p=>ph.push(p))}));
+  $("#app").innerHTML=`<h1>노트 · 표현</h1>${bar}
+  <div class="card"><input id="ee" placeholder="표현 (예: as far as I am concerned)"><input id="em" style="margin-top:6px" placeholder="뜻·쓰임·예문 (선택)"><div class="row"><button class="b p" onclick="addEx($('#ee').value,$('#em').value)">추가</button></div></div>
+  ${S.ex.map((x,i)=>`<div class="card"><b>${esc(x.e)}</b><div class="mu">${esc(x.m)}</div><div class="row"><button class="chip" onclick="S.ex.splice(${i},1);svE();noteMenu('expr')">삭제</button></div></div>`).join("")||'<div class="card mu">직접 저장한 표현이 아직 없습니다.</div>'}
+  ${ph.length?`<div class="card"><b>리포트에서 추천된 표현 모음</b><ul>${[...new Set(ph)].slice(-30).reverse().map(p=>`<li>${esc(p)}</li>`).join("")}</ul></div>`:""}`;
+}
+
+function renderHistory(bar){
+  $("#app").innerHTML=`<h1>노트 · 시험 기록</h1>${bar}
+  ${S.hist.length?S.hist.slice().reverse().map((h,k)=>{
+    const m=examMetrics(h);
+    return `<div class="card"><b>${new Date(h.ts).toLocaleString("ko-KR")}</b> <span class="tag">${esc(h.modeLabel||"전체 모의고사")}</span> <span class="tag">목표 ${LV[h.lv]}</span><span class="tag">참고 ${m.est}</span><span class="tag">평균 ${m.avgWords}단어</span><span class="tag">두괄식 ${m.structPct}%</span><div class="row"><button class="b" onclick="openH(${S.hist.length-1-k})">리포트 다시 보기</button><button class="b" onclick="delH(${S.hist.length-1-k})">삭제</button></div></div>`;
+  }).join(""):'<div class="card">아직 저장된 시험 기록이 없습니다.</div>'}`;
+}
+function openH(i){const h=S.hist[i];S.lv=h.lv;S.modeLabel=h.modeLabel||"모의시험";S.items=h.items;report()}
+function delH(i){S.hist.splice(i,1);store();noteMenu("history")}
+
+/* 3. MASTERS TAB (IH+ Completed Scripts by Topic) */
+function masters(){
+  nav("masters");
+  const topics=[...new Set(S.masters.map(m=>m.topic||"general"))];
+  const filterChips=`<button class="chip ${S.mFilter==="ALL"?"on":""}" onclick="S.mFilter='ALL';masters()">전체 (${S.masters.length})</button>`+
+    topics.map(tp=>`<button class="chip ${S.mFilter===tp?"on":""}" onclick="S.mFilter='${esc(tp)}';masters()">${esc(topicLabel(tp))} (${S.masters.filter(m=>(m.topic||"general")===tp).length})</button>`).join("");
+
+  const list=S.mFilter==="ALL"?S.masters:S.masters.filter(m=>(m.topic||"general")===S.mFilter);
+
+  $("#app").innerHTML=`<h1>정리본 · 주제별 완성 스크립트</h1>
+  <div class="mu" style="margin-bottom:8px">AI 채점에서 <b>IH 등급 이상</b>으로 인정받은 완성 스크립트가 주제별로 모입니다. (리포트에서 수동으로 보낸 답변도 함께 관리됩니다)</div>
+  ${S.masters.length?`<div class="row" style="margin-bottom:10px">${filterChips}</div>`:""}
+  ${list.length?list.map(m=>{
+    const realIdx=S.masters.indexOf(m);
+    const hasDiff=m.polished && m.polished!==m.orig;
+    return `<div class="card" style="border-color:var(--ok)">
+      <div class="row" style="justify-content:space-between">
+        <div><span class="tag ih">${esc(m.est)}</span><span class="tag">${esc(topicLabel(m.topic))}</span><span class="tag">${tyTag(m.t)}</span></div>
+        <span class="mu">${new Date(m.ts).toLocaleDateString("ko-KR")}</span>
+      </div>
+      <div class="mu" style="margin-top:6px"><b>Q.</b> ${esc(m.q)}</div>
+      <div style="margin-top:8px"><b>${hasDiff?"교정 반영 완성본":"내 완성 스크립트"}</b></div>
+      <p style="background:var(--bg);padding:10px;border-radius:10px;margin:6px 0">${esc(m.polished||m.orig)}</p>
+      ${hasDiff?`<details><summary>원본 발화 보기</summary><p class="mu">${esc(m.orig)}</p></details>`:""}
+      ${m.phrases&&m.phrases.length?`<div class="mu">핵심 표현: ${m.phrases.map(esc).join(" / ")}</div>`:""}
+      <div class="row" style="margin-top:8px">
+        <button class="b" onclick="speakText(${realIdx})">🔊 들어보기</button>
+        <button class="b" onclick="copyMaster(${realIdx})">복사</button>
+        <button class="b" onclick="delMaster(${realIdx})">삭제</button>
+      </div>
+    </div>`;
+  }).join(""):'<div class="card">아직 저장된 완성 스크립트가 없습니다.<br><span class="mu">모의고사나 항목별 집중 테스트에서 <b>IH 등급 이상</b>을 받으면 이곳에 자동으로 쌓입니다.</span></div>'}`;
+}
+
+function speakText(idx){
+  const m=S.masters[idx];if(!m)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m.polished||m.orig);u.lang="en-US";u.rate=.95;speechSynthesis.speak(u)}catch(e){}
+}
+function copyMaster(idx){
+  const m=S.masters[idx];if(!m)return;
+  navigator.clipboard&&navigator.clipboard.writeText(`Q: ${m.q}\nA: ${m.polished||m.orig}`).then(()=>alert("질문과 스크립트가 복사되었습니다."));
+}
+function delMaster(idx){
+  S.masters.splice(idx,1);svM();masters();
+}
+
+/* 4. FINAL TAB (Placeholder as requested) */
+function finalTab(){
+  nav("finalTab");
+  $("#app").innerHTML=`<h1>최종</h1><div class="card mu">비어 있는 공간입니다. 추후 최종 점검 기능을 넣을 수 있도록 탭을 마련해 두었습니다.</div>`;
+}
+
+/* questions & exam flow */
 function mkPlan(){
   const p=[...S.picks].map(toEn).sort(()=>Math.random()-.5);
   if(!p.length)p.push("listening to music");
@@ -490,7 +741,7 @@ function startCustom(){
 
 function resumeDraft(){
   const d=loadObj("opic_draft_v1");
-  if(!d) return setup();
+  if(!d) return home();
   releaseAudio();
   S.lv=d.lv??7;S.modeLabel=d.modeLabel||"모의시험";S.qs=d.qs;S.i=d.i||0;S.ans=d.ans||[];
   S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx=S.ans[S.i]?.tx||"";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
@@ -535,11 +786,11 @@ function resume(){
   S.pz=0;runTimer();$("#ctl").innerHTML=ctl();
 }
 
-async function backSetup(){
+async function backHome(){
   clearInterval(S.iv);clearInterval(S.rv);
   try{speechSynthesis.cancel()}catch(e){}
   try{S.sr&&S.sr.stop()}catch(e){}
-  S.ph=0;S.pz=0;await recStop();setup();
+  S.ph=0;S.pz=0;await recStop();home();
 }
 
 /* exam */
@@ -554,7 +805,7 @@ function ctl(){
 
 function exam(){
   nav(0);const q=S.qs[S.i];
-  $("#app").innerHTML=`<div class="row" style="justify-content:space-between"><span><b>Q${q.n} / ${S.qs.length}</b> <span class="tag">${esc(S.modeLabel)}</span> <button class="chip" onclick="backSetup()">← 설정으로</button></span><span class="mu">남은 시간 <span id="tl">${fmt(left())}</span></span></div>
+  $("#app").innerHTML=`<div class="row" style="justify-content:space-between"><span><b>Q${q.n} / ${S.qs.length}</b> <span class="tag">${esc(S.modeLabel)}</span> <button class="chip" onclick="backHome()">← 홈으로</button></span><span class="mu">남은 시간 <span id="tl">${fmt(left())}</span></span></div>
   <div class="card"><span class="tag">${tyTag(q.t)}</span><span class="tag">${esc(q.topic)}</span>
   <div class="q" id="qq" style="${S.show?"":"filter:blur(7px)"}">${esc(q.q)}</div>
   <div class="row"><button class="b" id="rb2" onclick="speak(1)">🔊 다시 듣기 <span id="rp"></span></button><button class="b" onclick="S.show=!S.show;$('#qq').style.filter=S.show?'':'blur(7px)'">문제 글자 보기/숨기기</button></div></div>
@@ -716,11 +967,11 @@ async function grade(){
     const e=$("#t"+i);
     S.ans[i]=Object.assign(S.ans[i]||{},{tx:e?e.value.trim():""});
   });
-  S.items=S.qs.map((q,i)=>({n:q.n,t:q.t,q:q.q,tx:S.ans[i].tx,url:S.ans[i].url,res:null}));
+  S.items=S.qs.map((q,i)=>({n:q.n,t:q.t,topic:q.topic,q:q.q,tx:S.ans[i].tx,url:S.ans[i].url,res:null}));
   clearDraft();
 
   if(!S.key){
-    S.hist.push({ts:Date.now(),lv:S.lv,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,q:x.q,tx:x.tx,res:null}))});
+    S.hist.push({ts:Date.now(),lv:S.lv,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,q:x.q,tx:x.tx,res:null}))});
     store();
     report("Gemini API 키가 설정되지 않아 AI 채점을 건너뛰었습니다. 아래 원문을 복사해 채팅에 붙여넣어 채점받으실 수 있습니다.");
     return;
@@ -739,8 +990,17 @@ async function grade(){
     }));
   }
 
-  S.hist.push({ts:Date.now(),lv:S.lv,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,q:x.q,tx:x.tx,res:x.res}))});
-  store();report();
+  let autoSaved=0;
+  S.items.forEach(it=>{
+    if(it.res && isIHPlus(it.res.est)){
+      if(pushMasterItem(it,true)) autoSaved++;
+    }
+  });
+  if(autoSaved>0) svM();
+
+  S.hist.push({ts:Date.now(),lv:S.lv,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,q:x.q,tx:x.tx,res:x.res}))});
+  store();
+  report(autoSaved>0?`🎉 IH 등급 이상 달성 답변 ${autoSaved}개가 자동으로 '정리본' 탭에 저장되었습니다!`:"");
 }
 
 /* report */
@@ -751,103 +1011,33 @@ function overall(items){
 function lst(a){
   return a&&a.length?a.map(x=>`<div class="fx"><div class="o">${esc(x.orig)}</div><div class="mu">↳ ${esc(x.why)}</div><div class="n">→ ${esc(x.fix)}</div></div>`).join(""):'<div class="mu">눈에 띄는 문제 없음</div>';
 }
-function card(it){
+function card(it, idx){
   const g=it.res;
   if(!g)return `<div class="card"><b>Q${it.n}</b> <span class="mu">${it.tx?"채점 결과 없음":"무응답"}</span>${it.tx?`<p>${esc(it.tx)}</p>`:""}</div>`;
-  return `<div class="card"><b>Q${it.n}</b> <span class="tag">${tyTag(it.t)}</span><span class="tag">추정 ${esc(g.est)}</span><div class="mu">${esc(it.q)}</div>
+  const ih=isIHPlus(g.est);
+  return `<div class="card" style="${ih?"border-color:var(--ok)":""}"><b>Q${it.n}</b> <span class="tag">${tyTag(it.t)}</span><span class="tag ${ih?"ih":""}">추정 ${esc(g.est)}${ih?" ★완성":""}</span><div class="mu">${esc(it.q)}</div>
   ${it.url?`<audio controls src="${it.url}" style="width:100%;margin:6px 0"></audio>`:""}<b>내 답변</b><p>${esc(it.tx)}</p><b>두괄식 구조</b><div>${stc(g)}</div>
   <b>문법 오류</b> <span class="mu">원문 → 문제점 → 수정</span>${lst(g.grammar)}<b>표현의 자연스러움</b>${lst(g.natural)}
   <b>유창성</b><p>${esc(g.fluency)}</p><b>답변 구성</b><p>${esc(g.structure)}</p><b>${LV[S.lv]} 적합도</b><p>${esc(g.fit)}</p>
-  <b>익혀 쓸 표현</b><ul>${(g.phrases||[]).map(p=>`<li>${esc(p)} <button class="chip" data-p="${esc(p)}" onclick="addEx(this.dataset.p);this.textContent='저장됨'">저장</button></li>`).join("")}</ul></div>`;
+  <b>익혀 쓸 표현</b><ul>${(g.phrases||[]).map(p=>`<li>${esc(p)} <button class="chip" data-p="${esc(p)}" onclick="addEx(this.dataset.p);this.textContent='저장됨'">저장</button></li>`).join("")}</ul>
+  <div class="row"><button class="b" onclick="sendToMaster(${idx})">📑 정리본으로 보내기</button></div></div>`;
 }
 function report(note){
-  nav("review");
+  nav("noteMenu");
   const it=S.items,cats={};
   it.forEach(x=>x.res&&(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1));
   const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(e=>`${CATKR[e[0]]||e[0]} ${e[1]}회`).join(" · ");
   $("#app").innerHTML=`<h1>채점 리포트 <span class="tag">${esc(S.modeLabel)}</span></h1><div class="card"><div class="mu">목표 ${LV[S.lv]} · AI 문항 평균 참고 등급</div><div style="font-size:30px;font-weight:800">${overall(it)}</div>
   ${cs?`<div class="mu">반복 오류: ${cs}</div>`:""}
-  ${note?`<p>${esc(note)}</p>`:""}
-  <div class="row"><button class="b" onclick="navigator.clipboard&&navigator.clipboard.writeText(S.items.map(x=>'Q'+x.n+' '+x.q+'\\n'+x.tx).join('\\n\\n')).then(()=>alert('전체 질문과 답변이 복사되었습니다.'))">전체 원문 복사</button></div>
-  <div class="mu">AI 텍스트 분석 기반 참고 지표입니다(발음·억양 미반영).</div></div>${it.map(card).join("")}
-  <div class="row"><button class="b p" onclick="setup()">처음으로</button><button class="b" onclick="review()">기록·성장 추이</button></div>`;
+  ${note?`<p style="color:var(--ok);font-weight:600">${esc(note)}</p>`:""}
+  <div class="row"><button class="b" onclick="navigator.clipboard&&navigator.clipboard.writeText(S.items.map(x=>'Q'+x.n+' '+x.q+'\\n'+x.tx).join('\\n\\n')).then(()=>alert('전체 질문과 답변이 복사되었습니다.'))">전체 원문 복사</button><button class="b" onclick="masters()">📑 정리본 탭 보기</button></div>
+  <div class="mu">AI 텍스트 분석 기반 참고 지표입니다(발음·억양 미반영).</div></div>${it.map((x,idx)=>card(x,idx)).join("")}
+  <div class="row"><button class="b p" onclick="home()">홈으로</button><button class="b" onclick="noteMenu('history')">시험 기록 목록</button></div>`;
 }
 
-/* review & growth metrics */
-function examMetrics(h){
-  const ans=h.items.filter(x=>x.tx&&x.tx.trim());
-  const words=ans.reduce((s,x)=>s+x.tx.trim().split(/\s+/).length,0);
-  const avgWords=ans.length?Math.round(words/ans.length):0;
-  const graded=h.items.filter(x=>x.res&&x.res.struct);
-  const structOk=graded.filter(x=>{
-    const s=x.res.struct;
-    return [s.conclusion,s.reason,s.experience,s.closing].filter(Boolean).length>=3;
-  }).length;
-  const structPct=graded.length?Math.round(structOk/graded.length*100):0;
-  return {est:overall(h.items),avgWords,structPct};
-}
-
-function review(){
-  nav("review");const cats={},ph=[];
-  S.hist.forEach(h=>h.items.forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1);(x.res.phrases||[]).forEach(p=>ph.push(p))}));
-  const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
-
-  let growthHtml="";
-  if(S.hist.length){
-    const ms=S.hist.map(examMetrics);
-    const first=ms[0],last=ms[ms.length-1];
-    const trail=ms.map(m=>m.est).filter(e=>e!=="-").join(" → ")||"-";
-    const wordDiff=last.avgWords-first.avgWords;
-    const structDiff=last.structPct-first.structPct;
-    growthHtml=`<div class="card"><b>성장 추이 (${S.hist.length}회 누적)</b>
-      <div class="mu" style="margin-top:4px">추정 등급 흐름: <b>${esc(trail)}</b></div>
-      <div class="stat">
-        <div><span class="mu">최근 추정 등급</span><b>${esc(last.est)}</b><span class="mu">목표 ${LV[S.hist[S.hist.length-1].lv]}</span></div>
-        <div><span class="mu">문항당 평균 단어</span><b>${last.avgWords}단어</b><span class="mu">${S.hist.length>1?(wordDiff>=0?"+"+wordDiff:wordDiff)+"단어":""}</span></div>
-        <div><span class="mu">두괄식 달성률</span><b>${last.structPct}%</b><span class="mu">${S.hist.length>1?(structDiff>=0?"+"+structDiff:structDiff)+"%p":""}</span></div>
-      </div>
-    </div>`;
-  }
-
-  $("#app").innerHTML=`<h1>기록·성장 추이</h1>${growthHtml}${S.hist.length?`<div class="card"><b>누적 오류 유형</b>${cs.map(e=>`<div class="mu" style="margin-top:6px">${CATKR[e[0]]||e[0]} · ${e[1]}회</div><div class="bar"><i style="width:${Math.min(100,e[1]/cs[0][1]*100)}%;background:var(--bad)"></i></div>`).join("")||'<div class="mu">기록 없음</div>'}</div>
-  <div class="card"><b>리포트에서 추천된 표현</b><ul>${[...new Set(ph)].slice(-30).reverse().map(p=>`<li>${esc(p)}</li>`).join("")||"<li>없음</li>"}</ul></div>
-  ${S.hist.slice().reverse().map((h,k)=>{
-    const m=examMetrics(h);
-    return `<div class="card"><b>${new Date(h.ts).toLocaleString("ko-KR")}</b> <span class="tag">${esc(h.modeLabel||"전체 모의고사")}</span> <span class="tag">목표 ${LV[h.lv]}</span><span class="tag">참고 ${m.est}</span><span class="tag">평균 ${m.avgWords}단어</span><span class="tag">두괄식 ${m.structPct}%</span><div class="row"><button class="b" onclick="openH(${S.hist.length-1-k})">다시 보기</button><button class="b" onclick="delH(${S.hist.length-1-k})">삭제</button></div></div>`;
-  }).join("")}`:'<div class="card">아직 기록이 없습니다. 모의시험을 보면 쌓여요.</div>'}
-  <div class="row" style="margin-top:8px"><button class="b" onclick="setup()">처음으로</button><button class="b" onclick="exportBackup()">📥 전체 백업 다운로드</button></div>`;
-}
-function openH(i){const h=S.hist[i];S.lv=h.lv;S.modeLabel=h.modeLabel||"모의시험";S.items=h.items;report()}
-function delH(i){S.hist.splice(i,1);store();review()}
-
-/* stories & episode mining */
-function notes(){
-  nav("notes");
-  const minedHtml=S.mined.length?`<div class="card" style="border-color:var(--ac)">
-    <b>✨ 내 답변에서 발굴한 공용 에피소드 추천</b>
-    ${S.mined.map((m,idx)=>`<div class="fx" style="margin-top:8px">
-      <b>${esc(m.title)}</b>
-      <div class="mu">활용 가능 주제: ${esc(m.topics)}</div>
-      <div class="mu">키워드: ${esc(m.keywords)}</div>
-      <p style="margin:6px 0">${esc(m.story)}</p>
-      <button class="b p" onclick="saveMined(${idx})">공용 이야기에 추가</button>
-    </div>`).join("")}
-  </div>`:"";
-
-  $("#app").innerHTML=`<h1>공용 이야기</h1><div class="mu">여러 주제에 돌려 쓸 이야기를 적어 두세요. 두괄식 흐름: 결론·의견 → 이유 → 경험 → 강조·마무리</div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between">
-      <div><b>내 시험 답변에서 만능 에피소드 찾기</b><div class="mu">누적된 답변들을 AI가 분석해 돌려 쓰기 좋은 경험담을 정리해 줍니다.</div></div>
-      <button class="b" id="minebtn" onclick="mineStories()">✨ 에피소드 추출</button>
-    </div>
-  </div>
-  ${minedHtml}
-  <div class="card"><input id="nt" placeholder="제목 (예: 친구와 여행 간 이야기)"><div class="mu" style="margin-top:8px">키워드</div><input id="nk" placeholder="쉼표로 구분 (예: first time, nervous, got lost, solved)"><div class="mu" style="margin-top:8px">전체 내용</div><textarea id="nf" placeholder="영어로 전체 이야기를 적어 보세요"></textarea><div class="row"><button class="b p" onclick="addNote()">저장</button></div></div>
-  ${S.notes.map((n,i)=>`<div class="card"><b>${esc(n.t)}</b><div class="mu">키워드: ${esc(n.k)||"-"}</div><p>${esc(n.f)||'<span class="mu">전체 내용 없음</span>'}</p><div class="row"><button class="b" onclick="fbNote(${i})">AI 문법 피드백</button><button class="b" onclick="delNote(${i})">삭제</button></div><div id="nf${i}">${n.g?mini(n.g):""}</div></div>`).join("")}`;
-}
-
+/* stories & episode mining helpers */
 async function mineStories(){
-  if(!S.key){alert("설정 탭에서 Gemini API 키를 먼저 등록해 주세요.");return}
+  if(!S.key){alert("홈 화면에서 Gemini API 키를 먼저 등록해 주세요.");return}
   const pool=[];
   S.hist.forEach(h=>h.items.forEach(x=>{
     if(x.tx && x.tx.trim().split(/\s+/).length>=12){
@@ -871,7 +1061,7 @@ Reply with ONLY JSON array: [{"title":"Korean title","topics":"Korean list of re
         keywords:String(x.keywords||""),
         story:String(x.story||"")
       }));
-      notes();
+      noteMenu("stories");
     }else{
       alert("공용으로 쓸 만한 구체적 에피소드를 찾지 못했습니다. 조금 더 길게 답변한 뒤 다시 시도해 보세요.");
     }
@@ -886,14 +1076,14 @@ function saveMined(idx){
   const m=S.mined[idx];if(!m)return;
   S.notes.unshift({t:`${m.title} (${m.topics})`,k:m.keywords,f:m.story});
   S.mined.splice(idx,1);
-  svN();notes();
+  svN();noteMenu("stories");
 }
 
-function addNote(){const t=$("#nt").value.trim(),k=$("#nk").value.trim(),f=$("#nf").value.trim();if(!t&&!k&&!f)return;S.notes.unshift({t:t||"제목 없음",k,f});svN();notes()}
-function delNote(i){S.notes.splice(i,1);svN();notes()}
+function addNote(){const t=$("#nt").value.trim(),k=$("#nk").value.trim(),f=$("#nf").value.trim();if(!t&&!k&&!f)return;S.notes.unshift({t:t||"제목 없음",k,f});svN();noteMenu("stories")}
+function delNote(i){S.notes.splice(i,1);svN();noteMenu("stories")}
 async function fbNote(i){
   const n=S.notes[i],e=$("#nf"+i);
-  if(!S.key){e.textContent="설정 탭에서 Gemini API 키를 먼저 등록해 주세요.";return}
+  if(!S.key){e.textContent="홈 화면에서 Gemini API 키를 먼저 등록해 주세요.";return}
   if(!n.f.trim()){e.textContent="전체 내용을 먼저 적어 주세요.";return}
   e.textContent="분석 중…";
   try{
@@ -902,15 +1092,8 @@ async function fbNote(i){
   }catch(x){e.textContent="분석에 실패했어요. API 키나 네트워크를 확인하고 다시 눌러 주세요."}
 }
 
-/* expressions */
-function expr(){
-  nav("expr");
-  $("#app").innerHTML=`<h1>필수 표현</h1><div class="mu">시험에서 꼭 쓰고 싶은 표현을 모아 두세요. 리포트의 추천 표현도 저장할 수 있어요.</div>
-  <div class="card"><input id="ee" placeholder="표현 (예: as far as I am concerned)"><input id="em" style="margin-top:6px" placeholder="뜻·쓰임·예문 (선택)"><div class="row"><button class="b p" onclick="addEx($('#ee').value,$('#em').value)">추가</button></div></div>
-  ${S.ex.map((x,i)=>`<div class="card"><b>${esc(x.e)}</b><div class="mu">${esc(x.m)}</div><div class="row"><button class="chip" onclick="S.ex.splice(${i},1);svE();expr()">삭제</button></div></div>`).join("")||'<div class="card mu">아직 없습니다.</div>'}`;
-}
-function addEx(e,m){e=(e||"").trim();if(!e)return;const idx=S.ex.findIndex(x=>x.e===e);if(idx<0)S.ex.unshift({e,m:(m||"").trim()});else if(m)S.ex[idx].m=m.trim();svE();if($("#ee"))expr()}
+function addEx(e,m){e=(e||"").trim();if(!e)return;const idx=S.ex.findIndex(x=>x.e===e);if(idx<0)S.ex.unshift({e,m:(m||"").trim()});else if(m)S.ex[idx].m=m.trim();svE();if($("#ee"))noteMenu("expr")}
 
 if(S.ghToken) syncPull(true);
-setup();
+home();
 </script></body></html>
