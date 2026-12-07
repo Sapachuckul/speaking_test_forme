@@ -26,7 +26,7 @@ textarea{min-height:90px}
 .q{font-size:17px;font-weight:600;margin:10px 0}
 .timer{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .bar{height:8px;border-radius:99px;background:var(--bd);overflow:hidden;margin:6px 0}
-.bar i{display:block;height:100%;width:0;background:var(--mu)}
+.bar i{display:block;height:100%;width:0;background:var(--mu);transition:width .08s linear}
 .fx{margin:6px 0;padding:8px;border-left:3px solid var(--bd)}
 .o{color:var(--bad)}.n{color:var(--ok)}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
@@ -115,19 +115,20 @@ const S={
   syncMsg:"",
   customTxt:localStorage.getItem("opic_custom_v1")||"",
   strict:localStorage.getItem("opic_strict_v1")==="1",
+  ttsVol:parseFloat(localStorage.getItem("opic_tts_vol")||"1"),
   lv:7,prev:-1,
   picks:["영화 보기","공원 가기","콘서트 가기","음악 감상하기","조깅","걷기","집에서 보내는 휴가","국내여행","해외여행"],
   fSurvey:"집·동네 거주",fRp:"집·동네 거주",fUnexp:"RANDOM",
   noteTab:"growth",
-  qs:[],i:0,ans:[],ph:0,sec:0,tx:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
+  qs:[],i:0,ans:[],ph:0,sec:0,tx:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
   hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
   masters:loadArr("opic_masters_v1"),mFilter:"ALL",
   mined:[],
-  rpUntil:Infinity,pz:0,finishing:false,urls:[]
+  rpUntil:Infinity,pz:0,finishing:false,urls:[],
+  micTest:{active:false,stream:null,ctx:null,raf:0,mr:null,chunks:[],url:"",msg:""}
 };
 
-/* Keep max 30 full mock exams + max 50 focused/custom tests */
 function trimHist(arr){
   const full=[],focus=[];
   arr.forEach(h=>(isFullExam(h)?full:focus).push(h));
@@ -161,6 +162,117 @@ function saveDraft(){
 }
 const clearDraft=()=>{try{localStorage.removeItem("opic_draft_v1")}catch(e){}};
 function releaseAudio(){S.urls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});S.urls=[]}
+
+/* Audio & Mic Check on Home Screen */
+function stopMicTest(keepUrl=true){
+  const mt=S.micTest;
+  mt.active=false;
+  if(mt.raf){cancelAnimationFrame(mt.raf);mt.raf=0}
+  if(mt.mr&&mt.mr.state!=="inactive"){try{mt.mr.stop()}catch(e){}}
+  if(mt.stream){try{mt.stream.getTracks().forEach(t=>t.stop())}catch(e){}mt.stream=null}
+  if(mt.ctx){try{mt.ctx.close()}catch(e){}mt.ctx=null}
+  if(!keepUrl && mt.url){try{URL.revokeObjectURL(mt.url)}catch(e){}mt.url=""}
+}
+
+async function startMicTest(){
+  stopMicTest(false);
+  const mt=S.micTest;
+  mt.msg="마이크 권한 요청 중…";
+  updateMicTestUI();
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    mt.stream=stream;
+    mt.active=true;
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ctx=new AC();
+    mt.ctx=ctx;
+    const src=ctx.createMediaStreamSource(stream);
+    const analyser=ctx.createAnalyser();
+    analyser.fftSize=512;
+    src.connect(analyser);
+    const data=new Uint8Array(analyser.frequencyBinCount);
+
+    mt.chunks=[];
+    try{
+      const mr=new MediaRecorder(stream);
+      mt.mr=mr;
+      mr.ondataavailable=e=>{if(e.data&&e.data.size>0)mt.chunks.push(e.data)};
+      mr.onstop=()=>{
+        if(mt.chunks.length){
+          mt.url=URL.createObjectURL(new Blob(mt.chunks,{type:mr.mimeType||"audio/webm"}));
+          mt.msg="✓ 테스트 녹음 완료! 아래 재생 버튼으로 목소리 크기와 음질을 들어보세요.";
+          updateMicTestUI();
+        }
+      };
+      mr.start();
+    }catch(e){}
+
+    const srSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+    mt.msg=srSupported
+      ?"마이크 입력 중… 영어로 한 문장 말해 보세요 (5초 후 자동 녹음 완료)"
+      :"마이크 입력 중… (이 브라우저는 실시간 자막 미지원 → 녹음 후 AI 자동 음성인식 작동)";
+    updateMicTestUI();
+
+    const tick=()=>{
+      if(!mt.active) return;
+      analyser.getByteTimeDomainData(data);
+      let sum=0;
+      for(let i=0;i<data.length;i++){const v=(data[i]-128)/128;sum+=v*v}
+      const rms=Math.sqrt(sum/data.length);
+      const pct=Math.min(100,Math.round(rms*420));
+      const bar=$("#mictest_bar");
+      const lbl=$("#mictest_lvl");
+      if(bar){
+        bar.style.width=pct+"%";
+        bar.style.background=pct>75?"var(--bad)":pct>15?"var(--ok)":"var(--wn)";
+      }
+      if(lbl) lbl.textContent=pct<8?"소리 작음 (마이크에 가까이 말해보세요)":pct>80?"입력 매우 큼 (조금 떨어져 말하세요)":"적정 음량 ("+pct+"%)";
+      mt.raf=requestAnimationFrame(tick);
+    };
+    tick();
+
+    setTimeout(()=>{
+      if(mt.active) stopMicTest(true);
+    },5000);
+  }catch(e){
+    mt.active=false;
+    mt.msg="마이크 접근이 차단되었습니다. 브라우저 주소창 왼쪽 자물쇠 아이콘에서 마이크 권한을 '허용'으로 바꿔주세요.";
+    updateMicTestUI();
+  }
+}
+
+function updateMicTestUI(){
+  const box=$("#mictest_box");
+  if(!box) return;
+  const mt=S.micTest;
+  box.innerHTML=`
+    <div class="row">
+      <button class="b ${mt.active?"r":"p"}" onclick="${mt.active?"stopMicTest(true);updateMicTestUI()":"startMicTest()"}">${mt.active?"⏹ 테스트 중지":"🎙 마이크 입력·음질 테스트 (5초)"}</button>
+      <button class="b" onclick="testSpeaker()">🔊 출력 음성 테스트</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <span class="mu" style="white-space:nowrap">출력 음량</span>
+      <input type="range" min="0.2" max="1" step="0.1" value="${S.ttsVol}" oninput="S.ttsVol=+this.value;localStorage.setItem('opic_tts_vol',S.ttsVol);$('#vol_lbl').textContent=Math.round(S.ttsVol*100)+'%'" style="flex:1;padding:0">
+      <span class="mu" id="vol_lbl" style="width:40px;text-align:right">${Math.round(S.ttsVol*100)}%</span>
+    </div>
+    <div class="bar"><i id="mictest_bar" style="width:0%"></i></div>
+    <div class="row" style="justify-content:space-between">
+      <span class="mu" id="mictest_lvl">${mt.active?"음량 측정 중…":"대기 중"}</span>
+      <span class="mu">${(window.SpeechRecognition||window.webkitSpeechRecognition)?"실시간 인식: 지원 브라우저":"실시간 인식: AI 오디오 자동전사 모드"}</span>
+    </div>
+    ${mt.msg?`<div class="mu" style="margin-top:4px;color:var(--tx)">${esc(mt.msg)}</div>`:""}
+    ${mt.url?`<audio controls src="${mt.url}" style="width:100%;margin-top:8px"></audio>`:""}
+  `;
+}
+
+function testSpeaker(){
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance("Hello! This is a sound check for your OPIc speaking test. Can you hear my voice clearly?");
+    u.lang="en-US";u.rate=.95;u.volume=S.ttsVol;
+    speechSynthesis.speak(u);
+  }catch(e){alert("음성 출력을 지원하지 않는 브라우저입니다.")}
+}
 
 /* GitHub Gist Sync & File Export / Import / Share */
 const GIST_FILE="opic_trainer_backup_v1.json";
@@ -295,7 +407,7 @@ function importBackup(inp){
   reader.readAsText(f);
 }
 
-/* Word (.doc) & Share Exporters for Report / Masters / All Data */
+/* Word (.doc) & Share Exporters */
 function buildDocHtml(title, bodyHtml){
   return `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
 <head><meta charset='utf-8'><title>${esc(title)}</title>
@@ -388,8 +500,9 @@ function exportAllDoc(){
   downloadBlob(blob, `OPIc_전체자료_${new Date().toISOString().slice(0,10)}.doc`);
 }
 
-/* Navigation: Home + 4 Main Tabs */
+/* Navigation */
 const nav=on=>{
+  if(on!=="home") stopMicTest(true);
   if(!on){$("#nav").innerHTML="";return}
   const tabs=[
     ["home","홈"],
@@ -401,9 +514,13 @@ const nav=on=>{
   $("#nav").innerHTML=tabs.map(a=>`<button class="chip ${on===a[0]?"on":""}" onclick="${a[0]}()">${a[1]}</button>`).join("");
 };
 const dif=()=>Math.max(1,Math.min(6,S.prev>=0?Math.round((DIF[S.lv]*2+DIF[S.prev])/3):DIF[S.lv]));
-const live=p=>{const e=$("#live");if(e)e.textContent=S.tx+(p||"")};
+const live=p=>{
+  const e=$("#live");if(!e)return;
+  const full=(S.tx+(p||"")).trim();
+  e.textContent=full||S.srStatus||"";
+};
 
-/* Gemini API Helper */
+/* Gemini API Helper (Text + Audio Transcription Fallback) */
 async function askAI(prompt, jsonMode=true){
   if(!S.key) return null;
   const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.key)}`;
@@ -417,6 +534,37 @@ async function askAI(prompt, jsonMode=true){
   const txt=data?.candidates?.[0]?.content?.parts?.[0]?.text||"";
   if(!jsonMode) return txt;
   return JSON.parse(txt.replace(/^```json\s*|```\s*$/g,"").trim());
+}
+
+function blobToBase64(blob){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(String(r.result).split(",")[1]||"");
+    r.onerror=rej;
+    r.readAsDataURL(blob);
+  });
+}
+
+async function transcribeBlob(blob){
+  if(!S.key||!blob||blob.size<800) return "";
+  try{
+    const b64=await blobToBase64(blob);
+    const mime=(blob.type||"audio/webm").split(";")[0];
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.key)}`;
+    const body={
+      contents:[{parts:[
+        {text:"Transcribe the spoken English in this audio verbatim into plain English text. Output ONLY the exact spoken words without timestamps, comments, or translation. If there is no speech, output an empty string."},
+        {inlineData:{mimeType:mime,data:b64}}
+      ]}],
+      generationConfig:{temperature:0.1}
+    };
+    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!res.ok) return "";
+    const data=await res.json();
+    return (data?.candidates?.[0]?.content?.parts?.[0]?.text||"").trim();
+  }catch(e){
+    return "";
+  }
 }
 
 function normFb(g){
@@ -437,7 +585,7 @@ function normFb(g){
   };
 }
 
-/* Master Script Helper (IH+ auto/manual send) */
+/* Master Script Helper */
 function makePolishedText(tx, g){
   let out=String(tx||"").trim();
   if(!g) return out;
@@ -479,7 +627,7 @@ function sendToMaster(idx){
   }
 }
 
-/* Learner Context for Adaptive AI Questions */
+/* Learner Context */
 function buildLearnerContext(){
   const cats={};
   const customQs=[];
@@ -533,6 +681,12 @@ function home(){
 
   $("#app").innerHTML=`<h1>OPIc 모의시험 트레이너</h1>
   ${draftBox}
+  <div class="card">
+    <b>🎧 시험 전 마이크 · 스피커 점검</b>
+    <div class="mu" style="margin:4px 0 8px">목소리 입력 음량, 녹음 음질, AI 시험관 출력 소리를 미리 확인하세요.</div>
+    <div id="mictest_box"></div>
+  </div>
+
   <div class="card">
     <details ${S.key?"":"open"}>
       <summary><b>Gemini API 키 설정</b> <span class="mu">${S.key?"(연결됨 ✓)":"(미설정 · AI 문제생성/채점용)"}</span></summary>
@@ -588,6 +742,7 @@ function home(){
       <span class="mu">최종 점검용 공간 (준비 중)</span>
     </button>
   </div>`;
+  updateMicTestUI();
 }
 
 /* 1. TEST TAB */
@@ -644,7 +799,7 @@ function testMenu(){
 }
 function tog(x){const i=S.picks.indexOf(x);i<0?S.picks.push(x):S.picks.splice(i,1);testMenu()}
 
-/* 2. NOTE TAB (Growth / Stories / Expressions / History) */
+/* 2. NOTE TAB */
 function noteMenu(sub){
   if(sub) S.noteTab=sub;
   nav("noteMenu");
@@ -752,7 +907,7 @@ function renderHistory(bar){
 function openH(i){const h=S.hist[i];S.lv=h.lv;S.modeLabel=h.modeLabel||"모의시험";S.examKind=isFullExam(h)?"full":"focus";S.items=h.items;report("",!!h.strict)}
 function delH(i){S.hist.splice(i,1);store();noteMenu("history")}
 
-/* 3. MASTERS TAB (IH+ Completed Scripts by Topic) */
+/* 3. MASTERS TAB */
 function masters(){
   nav("masters");
   const topics=[...new Set(S.masters.map(m=>m.topic||"general"))];
@@ -792,7 +947,7 @@ function masters(){
 
 function speakText(idx){
   const m=S.masters[idx];if(!m)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m.polished||m.orig);u.lang="en-US";u.rate=.95;speechSynthesis.speak(u)}catch(e){}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m.polished||m.orig);u.lang="en-US";u.rate=.95;u.volume=S.ttsVol;speechSynthesis.speak(u)}catch(e){}
 }
 function copyMaster(idx){
   const m=S.masters[idx];if(!m)return;
@@ -808,7 +963,7 @@ function finalTab(){
   $("#app").innerHTML=`<h1>최종</h1><div class="card mu">비어 있는 공간입니다. 추후 최종 점검 기능을 넣을 수 있도록 탭을 마련해 두었습니다.</div>`;
 }
 
-/* questions & exam flow (Probabilistic mix of Home/Family survey + Activity survey) */
+/* questions & exam flow */
 function mkPlan(){
   const homePool=HOME_SURVEY.map(toEn);
   const actPool=[...S.picks].map(toEn);
@@ -845,7 +1000,7 @@ const fbq=(t,c,isSurvey=true)=>[
 
 function initSession(qs, label="전체 모의고사", kind="full"){
   S.modeLabel=label;S.examKind=kind;
-  S.qs=qs;S.i=0;S.ans=[];S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
+  S.qs=qs;S.i=0;S.ans=[];S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
   saveDraft();exam();speak();
 }
 
@@ -923,7 +1078,7 @@ function resumeDraft(){
   if(!d) return home();
   releaseAudio();
   S.lv=d.lv??7;S.modeLabel=d.modeLabel||"모의시험";S.examKind=d.examKind||"full";S.qs=d.qs;S.i=d.i||0;S.ans=d.ans||[];
-  S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx=S.ans[S.i]?.tx||"";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
+  S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx=S.ans[S.i]?.tx||"";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
   exam();speak();
 }
 
@@ -936,7 +1091,7 @@ function speak(manual){
   try{
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(S.qs[S.i].q);
-    u.lang="en-US";u.rate=.95;
+    u.lang="en-US";u.rate=.95;u.volume=S.ttsVol;
     u.onend=()=>{
       if(manual){if(S.pz===1){S.pz=2;const c=$("#ctl");if(c)c.innerHTML=ctl()}}
       else if(S.rpUntil===Infinity)S.rpUntil=Date.now()+5000;
@@ -955,7 +1110,7 @@ function rpTick(){
 function pauseAns(){
   S.pz=1;clearInterval(S.iv);
   try{S.mr&&S.mr.state==="recording"&&S.mr.pause()}catch(e){}
-  try{S.sr&&S.sr.stop()}catch(e){}
+  try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
   const c=$("#ctl");if(c)c.innerHTML=ctl();
 }
 
@@ -968,7 +1123,7 @@ function resume(){
 async function backHome(){
   clearInterval(S.iv);clearInterval(S.rv);
   try{speechSynthesis.cancel()}catch(e){}
-  try{S.sr&&S.sr.stop()}catch(e){}
+  try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
   S.ph=0;S.pz=0;await recStop();home();
 }
 
@@ -990,17 +1145,19 @@ function exam(){
   <div class="row"><button class="b" id="rb2" onclick="speak(1)">🔊 다시 듣기 <span id="rp"></span></button><button class="b" onclick="S.show=!S.show;$('#qq').style.filter=S.show?'':'blur(7px)'">문제 글자 보기/숨기기</button></div></div>
   <div class="card"><div class="row" style="justify-content:space-between"><div class="timer" id="tt">${fmt(S.sec)}</div><div class="mu">권장 50초~1분 30초 · 최대 2분</div></div><div class="bar"><i id="tb"></i></div>
   <div class="mu">두괄식: 결론·의견 → 이유 → 경험 → 강조·마무리</div>
-  <div class="mu" id="live" style="min-height:44px;margin-top:6px;padding:8px;background:var(--bg);border-radius:8px">${esc(S.tx)}</div>
+  <div class="mu" id="live" style="min-height:44px;margin-top:6px;padding:8px;background:var(--bg);border-radius:8px">${esc(S.tx||S.srStatus)}</div>
   <div class="row" id="ctl">${ctl()}</div></div><div id="fbx"></div>`;
   clearInterval(S.rv);S.rv=setInterval(rpTick,250);rpTick();
 }
 
-function begin(){
-  sr();recStart();
+async function begin(){
   try{speechSynthesis.cancel()}catch(e){}
   if(S.rpUntil===Infinity)S.rpUntil=Date.now()+5000;
-  S.ph=1;S.pz=0;S.sec=0;S.tx="";
+  S.ph=1;S.pz=0;S.sec=0;S.tx="";S.srStatus="🎙 녹음 시작 중…";
   $("#ctl").innerHTML=ctl();
+  live("");
+  await recStart();
+  sr();
   runTimer();
 }
 
@@ -1020,10 +1177,18 @@ function runTimer(){
 
 function sr(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!R){const l=$("#live");if(l&&!S.tx)l.textContent="(이 브라우저는 실시간 음성 인식을 지원하지 않아 녹음만 진행됩니다)";return}
+  if(!R){
+    S.srStatus="🎙 녹음 진행 중 (실시간 자막 미지원 브라우저 → 답변 종료 시 녹음 파일에서 자동 텍스트 변환)";
+    live("");
+    return;
+  }
   try{
-    if(S.sr){try{S.sr.onend=null;S.sr.stop()}catch(e){}}
+    if(S.sr){try{S.sr.onend=null;S.sr.onerror=null;S.sr.stop()}catch(e){}}
     S.sr=new R();S.sr.lang="en-US";S.sr.continuous=true;S.sr.interimResults=true;
+    S.sr.onstart=()=>{
+      S.srStatus="🎙 듣는 중… 영어로 말씀해 주세요";
+      live("");
+    };
     S.sr.onresult=e=>{
       let p="";
       for(let i=e.resultIndex;i<e.results.length;i++){
@@ -1032,19 +1197,36 @@ function sr(){
       }
       live(p);
     };
+    S.sr.onerror=e=>{
+      if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+        S.srStatus="⚠️ 브라우저 실시간 자막 차단됨 → 녹음은 정상 진행되며 종료 시 AI가 음성을 자동 인식합니다";
+      }else if(e.error==="no-speech"){
+        S.srStatus="🎙 소리 대기 중… (음성이 작으면 종료 후 AI가 녹음 파일에서 다시 인식합니다)";
+      }else{
+        S.srStatus="🎙 녹음 진행 중 (종료 후 AI 자동 음성 인식 백업 활성)";
+      }
+      live("");
+    };
     S.sr.onend=()=>{if(S.ph===1&&!S.pz)try{S.sr.start()}catch(e){}};
     S.sr.start();
-  }catch(e){}
+  }catch(e){
+    S.srStatus="🎙 녹음 진행 중 (종료 후 AI 자동 음성 인식 활성)";
+    live("");
+  }
 }
 
 async function recStart(){
   S.ch=[];S.mr=null;
   try{
-    S.ms=await navigator.mediaDevices.getUserMedia({audio:true});
+    S.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     S.mr=new MediaRecorder(S.ms);
     S.mr.ondataavailable=e=>{if(e.data&&e.data.size>0)S.ch.push(e.data)};
     S.mr.start();
-  }catch(e){S.mr=null}
+  }catch(e){
+    S.mr=null;
+    S.srStatus="⚠️ 마이크 접근이 거부되었습니다. 브라우저 설정에서 마이크 권한을 허용해 주세요.";
+    live("");
+  }
 }
 
 function recStop(){
@@ -1053,8 +1235,9 @@ function recStop(){
     if(!m||m.state==="inactive"){res(null);return}
     m.onstop=()=>{
       try{S.ms.getTracks().forEach(t=>t.stop())}catch(e){}
-      const u=URL.createObjectURL(new Blob(S.ch,{type:m.mimeType||"audio/webm"}));
-      S.urls.push(u);res(u);
+      const blob=new Blob(S.ch,{type:m.mimeType||"audio/webm"});
+      const u=URL.createObjectURL(blob);
+      S.urls.push(u);res({url:u,blob});
     };
     m.stop();
   });
@@ -1064,11 +1247,13 @@ async function finish(){
   if(S.ph!==1)return;
   S.ph=2;S.pz=0;clearInterval(S.iv);
   try{speechSynthesis.cancel()}catch(e){}
-  try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
-  const url=await recStop();
-  S.ans[S.i]={tx:S.tx.trim(),url,sec:S.sec};
-  saveDraft();fbRun(S.i);
+  try{if(S.sr){S.sr.onend=null;S.sr.onerror=null;S.sr.stop()}}catch(e){}
+  const rec=await recStop();
+  const idx=S.i;
+  S.ans[idx]={tx:S.tx.trim(),url:rec?rec.url:null,blob:rec?rec.blob:null,sec:S.sec};
+  saveDraft();
   const c=$("#ctl");if(c)c.innerHTML=ctl();
+  await fbRun(idx);
 }
 
 async function finishAndEnd(){
@@ -1080,32 +1265,50 @@ async function finishAndEnd(){
 
 function next(){
   if(S.i<S.qs.length-1&&left()>0){
-    S.i++;S.ph=0;S.sec=0;S.tx="";S.rp=false;S.rpUntil=Infinity;
+    S.i++;S.ph=0;S.sec=0;S.tx="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;
     saveDraft();exam();speak();
   }else{
     finishAndEnd();
   }
 }
 
-/* per-question feedback */
+/* per-question feedback (with automatic audio STT fallback) */
 const stc=g=>{const s=g.struct||{};return ["conclusion","reason","experience","closing"].map((k,j)=>`<span class="tag ${s[k]?"on":""}">${["결론·의견","이유","경험","마무리"][j]} ${s[k]?"✓":"✗"}</span>`).join("")+`<div class="mu">${esc(s.note||"")}</div>`};
 const mini=g=>`<b>피드백 ${S.strict?`<span class="tag strict">칼채점</span>`:""}</b><div>${stc(g)}</div><b>문법 오류</b>${lst((g.grammar||[]).slice(0,3))}<b>표현의 자연스러움</b>${lst((g.natural||[]).slice(0,2))}<p class="mu">${esc(g.fluency)}</p>`;
 
-function showFb(i,g){
+function showFb(i,g,customMsg){
   const e=$("#fbx");if(!e||S.i!==i)return;
   e.innerHTML='<div class="card">'+(
     g==="wait"
-      ?'<div class="mu">AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.</div>'
+      ?`<div class="mu">${esc(customMsg||"AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.")}</div>`
       :g
         ?mini(g)+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
-        :`<div class="mu">${S.key?"답변이 비어 있어 분석을 건너뛰었습니다.":"API 키가 없어 AI 즉시 피드백을 생략했습니다."}</div>`+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
+        :`<div class="mu">${esc(customMsg||(S.key?"녹음된 음성이 감지되지 않아 분석을 건너뛰었습니다.":"API 키가 없어 AI 즉시 피드백을 생략했습니다."))}</div>`+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
   )+'</div>';
 }
 
-function fbRun(i){
+async function fbRun(i){
   const a=S.ans[i],q=S.qs[i];
-  if(!S.key||!a||!a.tx.trim()){showFb(i,null);return}
-  S.fbTx[i]=a.tx;showFb(i,"wait");
+  if(!a){showFb(i,null);return}
+  if(!S.key){showFb(i,null,"API 키가 없어 AI 즉시 피드백을 생략했습니다.");return}
+
+  if(!a.tx.trim() && a.blob && a.blob.size>800){
+    showFb(i,"wait","녹음된 오디오에서 영어 발화를 텍스트로 변환하는 중…");
+    const stt=await transcribeBlob(a.blob);
+    if(stt){
+      a.tx=stt;
+      if(S.i===i){S.tx=stt;live("")}
+      saveDraft();
+    }
+  }
+
+  if(!a.tx.trim()){
+    showFb(i,null,"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)");
+    return;
+  }
+
+  S.fbTx[i]=a.tx;
+  showFb(i,"wait","AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.");
   S.fb[i]=one(q,a.tx).then(g=>{S.fb[i]=g;showFb(i,g);return g});
 }
 
@@ -1122,7 +1325,7 @@ function end(){
   <button class="b p" onclick="grade()">채점 시작</button>`;
 }
 
-/* grading (Standard vs Strict Rater Mode) */
+/* grading */
 async function one(q,tx){
   const qType=q.t===0?"self-introduction":q.t?TY[q.t]:"general OPIc speaking question";
   const strictRubric=S.strict?`
@@ -1160,6 +1363,18 @@ async function grade(){
     const e=$("#t"+i);
     S.ans[i]=Object.assign(S.ans[i]||{},{tx:e?e.value.trim():""});
   });
+
+  if(S.key){
+    const needStt=S.qs.map((q,i)=>i).filter(i=>!S.ans[i].tx && S.ans[i].blob && S.ans[i].blob.size>800);
+    if(needStt.length){
+      $("#app").innerHTML=`<div class="card"><b>녹음 파일에서 누락된 음성 인식 중…</b><div class="mu">${needStt.length}개 문항 변환 중</div></div>`;
+      for(const i of needStt){
+        const stt=await transcribeBlob(S.ans[i].blob);
+        if(stt) S.ans[i].tx=stt;
+      }
+    }
+  }
+
   S.items=S.qs.map((q,i)=>({n:q.n,t:q.t,topic:q.topic,q:q.q,tx:S.ans[i].tx,url:S.ans[i].url,res:null}));
   clearDraft();
 
