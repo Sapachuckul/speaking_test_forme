@@ -120,7 +120,7 @@ const S={
   picks:["영화 보기","공원 가기","콘서트 가기","음악 감상하기","조깅","걷기","집에서 보내는 휴가","국내여행","해외여행"],
   fSurvey:"집·동네 거주",fRp:"집·동네 거주",fUnexp:"RANDOM",
   noteTab:"growth",
-  qs:[],i:0,ans:[],ph:0,sec:0,tx:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
+  qs:[],i:0,ans:[],ph:0,sec:0,tx:"",interim:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
   hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
   masters:loadArr("opic_masters_v1"),mFilter:"ALL",
@@ -514,9 +514,10 @@ const nav=on=>{
   $("#nav").innerHTML=tabs.map(a=>`<button class="chip ${on===a[0]?"on":""}" onclick="${a[0]}()">${a[1]}</button>`).join("");
 };
 const dif=()=>Math.max(1,Math.min(6,S.prev>=0?Math.round((DIF[S.lv]*2+DIF[S.prev])/3):DIF[S.lv]));
-const live=p=>{
+const currentDraftText=()=>`${S.tx} ${S.interim}`.replace(/\s+/g," ").trim();
+const live=()=>{
   const e=$("#live");if(!e)return;
-  const full=(S.tx+(p||"")).trim();
+  const full=currentDraftText();
   e.textContent=full||S.srStatus||"";
 };
 
@@ -546,7 +547,7 @@ function blobToBase64(blob){
 }
 
 async function transcribeBlob(blob){
-  if(!S.key||!blob||blob.size<800) return "";
+  if(!S.key||!blob||blob.size<500) return "";
   try{
     const b64=await blobToBase64(blob);
     const mime=(blob.type||"audio/webm").split(";")[0];
@@ -1000,7 +1001,7 @@ const fbq=(t,c,isSurvey=true)=>[
 
 function initSession(qs, label="전체 모의고사", kind="full"){
   S.modeLabel=label;S.examKind=kind;
-  S.qs=qs;S.i=0;S.ans=[];S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
+  S.qs=qs;S.i=0;S.ans=[];S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx="";S.interim="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
   saveDraft();exam();speak();
 }
 
@@ -1078,7 +1079,7 @@ function resumeDraft(){
   if(!d) return home();
   releaseAudio();
   S.lv=d.lv??7;S.modeLabel=d.modeLabel||"모의시험";S.examKind=d.examKind||"full";S.qs=d.qs;S.i=d.i||0;S.ans=d.ans||[];
-  S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx=S.ans[S.i]?.tx||"";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
+  S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx=S.ans[S.i]?.tx||"";S.interim="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
   exam();speak();
 }
 
@@ -1109,6 +1110,7 @@ function rpTick(){
 
 function pauseAns(){
   S.pz=1;clearInterval(S.iv);
+  flushInterim();
   try{S.mr&&S.mr.state==="recording"&&S.mr.pause()}catch(e){}
   try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
   const c=$("#ctl");if(c)c.innerHTML=ctl();
@@ -1124,7 +1126,7 @@ async function backHome(){
   clearInterval(S.iv);clearInterval(S.rv);
   try{speechSynthesis.cancel()}catch(e){}
   try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
-  S.ph=0;S.pz=0;await recStop();home();
+  S.interim="";S.ph=0;S.pz=0;await recStop();home();
 }
 
 /* exam */
@@ -1145,7 +1147,7 @@ function exam(){
   <div class="row"><button class="b" id="rb2" onclick="speak(1)">🔊 다시 듣기 <span id="rp"></span></button><button class="b" onclick="S.show=!S.show;$('#qq').style.filter=S.show?'':'blur(7px)'">문제 글자 보기/숨기기</button></div></div>
   <div class="card"><div class="row" style="justify-content:space-between"><div class="timer" id="tt">${fmt(S.sec)}</div><div class="mu">권장 50초~1분 30초 · 최대 2분</div></div><div class="bar"><i id="tb"></i></div>
   <div class="mu">두괄식: 결론·의견 → 이유 → 경험 → 강조·마무리</div>
-  <div class="mu" id="live" style="min-height:44px;margin-top:6px;padding:8px;background:var(--bg);border-radius:8px">${esc(S.tx||S.srStatus)}</div>
+  <div class="mu" id="live" style="min-height:44px;margin-top:6px;padding:8px;background:var(--bg);border-radius:8px">${esc(currentDraftText()||S.srStatus)}</div>
   <div class="row" id="ctl">${ctl()}</div></div><div id="fbx"></div>`;
   clearInterval(S.rv);S.rv=setInterval(rpTick,250);rpTick();
 }
@@ -1153,9 +1155,9 @@ function exam(){
 async function begin(){
   try{speechSynthesis.cancel()}catch(e){}
   if(S.rpUntil===Infinity)S.rpUntil=Date.now()+5000;
-  S.ph=1;S.pz=0;S.sec=0;S.tx="";S.srStatus="🎙 녹음 시작 중…";
+  S.ph=1;S.pz=0;S.sec=0;S.tx="";S.interim="";S.srStatus="🎙 녹음 시작 중…";
   $("#ctl").innerHTML=ctl();
-  live("");
+  live();
   await recStart();
   sr();
   runTimer();
@@ -1175,11 +1177,19 @@ function runTimer(){
   },1000);
 }
 
+function flushInterim(){
+  const rem=(S.interim||"").trim();
+  if(rem){
+    S.tx=(S.tx+" "+rem).replace(/\s+/g," ").trim();
+    S.interim="";
+  }
+}
+
 function sr(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!R){
     S.srStatus="🎙 녹음 진행 중 (실시간 자막 미지원 브라우저 → 답변 종료 시 녹음 파일에서 자동 텍스트 변환)";
-    live("");
+    live();
     return;
   }
   try{
@@ -1187,17 +1197,21 @@ function sr(){
     S.sr=new R();S.sr.lang="en-US";S.sr.continuous=true;S.sr.interimResults=true;
     S.sr.onstart=()=>{
       S.srStatus="🎙 듣는 중… 영어로 말씀해 주세요";
-      live("");
+      live();
     };
     S.sr.onresult=e=>{
       let p="";
       for(let i=e.resultIndex;i<e.results.length;i++){
-        if(e.results[i].isFinal) S.tx+=e.results[i][0].transcript.trim()+" ";
-        else p+=e.results[i][0].transcript;
+        const tr=e.results[i][0].transcript.trim();
+        if(!tr) continue;
+        if(e.results[i].isFinal) S.tx=(S.tx+" "+tr).replace(/\s+/g," ").trim();
+        else p+=(p?" ":"")+tr;
       }
-      live(p);
+      S.interim=p;
+      live();
     };
     S.sr.onerror=e=>{
+      flushInterim();
       if(e.error==="not-allowed"||e.error==="service-not-allowed"){
         S.srStatus="⚠️ 브라우저 실시간 자막 차단됨 → 녹음은 정상 진행되며 종료 시 AI가 음성을 자동 인식합니다";
       }else if(e.error==="no-speech"){
@@ -1205,13 +1219,16 @@ function sr(){
       }else{
         S.srStatus="🎙 녹음 진행 중 (종료 후 AI 자동 음성 인식 백업 활성)";
       }
-      live("");
+      live();
     };
-    S.sr.onend=()=>{if(S.ph===1&&!S.pz)try{S.sr.start()}catch(e){}};
+    S.sr.onend=()=>{
+      flushInterim();
+      if(S.ph===1&&!S.pz)try{S.sr.start()}catch(e){}
+    };
     S.sr.start();
   }catch(e){
     S.srStatus="🎙 녹음 진행 중 (종료 후 AI 자동 음성 인식 활성)";
-    live("");
+    live();
   }
 }
 
@@ -1225,7 +1242,7 @@ async function recStart(){
   }catch(e){
     S.mr=null;
     S.srStatus="⚠️ 마이크 접근이 거부되었습니다. 브라우저 설정에서 마이크 권한을 허용해 주세요.";
-    live("");
+    live();
   }
 }
 
@@ -1247,10 +1264,20 @@ async function finish(){
   if(S.ph!==1)return;
   S.ph=2;S.pz=0;clearInterval(S.iv);
   try{speechSynthesis.cancel()}catch(e){}
-  try{if(S.sr){S.sr.onend=null;S.sr.onerror=null;S.sr.stop()}}catch(e){}
+  try{
+    if(S.sr){
+      S.sr.onend=null;
+      S.sr.stop();
+      await new Promise(r=>setTimeout(r,250));
+    }
+  }catch(e){}
+  flushInterim();
+  const finalTx=currentDraftText();
+  S.tx=finalTx;
+  live();
   const rec=await recStop();
   const idx=S.i;
-  S.ans[idx]={tx:S.tx.trim(),url:rec?rec.url:null,blob:rec?rec.blob:null,sec:S.sec};
+  S.ans[idx]={tx:finalTx,url:rec?rec.url:null,blob:rec?rec.blob:null,sec:S.sec};
   saveDraft();
   const c=$("#ctl");if(c)c.innerHTML=ctl();
   await fbRun(idx);
@@ -1265,7 +1292,7 @@ async function finishAndEnd(){
 
 function next(){
   if(S.i<S.qs.length-1&&left()>0){
-    S.i++;S.ph=0;S.sec=0;S.tx="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;
+    S.i++;S.ph=0;S.sec=0;S.tx="";S.interim="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;
     saveDraft();exam();speak();
   }else{
     finishAndEnd();
@@ -1283,7 +1310,7 @@ function showFb(i,g,customMsg){
       ?`<div class="mu">${esc(customMsg||"AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.")}</div>`
       :g
         ?mini(g)+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
-        :`<div class="mu">${esc(customMsg||(S.key?"녹음된 음성이 감지되지 않아 분석을 건너뛰었습니다.":"API 키가 없어 AI 즉시 피드백을 생략했습니다."))}</div>`+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
+        :`<div class="mu">${esc(customMsg||(S.key?"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)":"API 키가 없어 AI 즉시 피드백을 생략했습니다."))}</div>`+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
   )+'</div>';
 }
 
@@ -1292,12 +1319,12 @@ async function fbRun(i){
   if(!a){showFb(i,null);return}
   if(!S.key){showFb(i,null,"API 키가 없어 AI 즉시 피드백을 생략했습니다.");return}
 
-  if(!a.tx.trim() && a.blob && a.blob.size>800){
-    showFb(i,"wait","녹음된 오디오에서 영어 발화를 텍스트로 변환하는 중…");
+  if(!a.tx.trim() && a.blob && a.blob.size>500){
+    showFb(i,"wait","실시간 텍스트가 비어 있어 녹음 오디오에서 AI가 직접 음성을 변환하는 중…");
     const stt=await transcribeBlob(a.blob);
     if(stt){
       a.tx=stt;
-      if(S.i===i){S.tx=stt;live("")}
+      if(S.i===i){S.tx=stt;S.interim="";live()}
       saveDraft();
     }
   }
@@ -1365,7 +1392,7 @@ async function grade(){
   });
 
   if(S.key){
-    const needStt=S.qs.map((q,i)=>i).filter(i=>!S.ans[i].tx && S.ans[i].blob && S.ans[i].blob.size>800);
+    const needStt=S.qs.map((q,i)=>i).filter(i=>!S.ans[i].tx && S.ans[i].blob && S.ans[i].blob.size>500);
     if(needStt.length){
       $("#app").innerHTML=`<div class="card"><b>녹음 파일에서 누락된 음성 인식 중…</b><div class="mu">${needStt.length}개 문항 변환 중</div></div>`;
       for(const i of needStt){
