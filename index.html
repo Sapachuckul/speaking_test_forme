@@ -12,9 +12,11 @@ main{max-width:660px;margin:0 auto;padding:14px}
 h1{font-size:19px;margin:4px 0 12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
 .mu{color:var(--mu);font-size:13px}
-.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu);margin-right:4px}
+.err{color:var(--bad);font-size:13px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu);margin-right:4px;margin-bottom:4px}
 .tag.ih{border-color:var(--ok);color:var(--ok);font-weight:600}
 .tag.strict{border-color:var(--bad);color:var(--bad);font-weight:600}
+.tag.warn{border-color:var(--wn);color:var(--wn)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
 button{font:inherit;color:var(--tx)}
 .b,.chip{padding:10px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
@@ -28,16 +30,21 @@ textarea{min-height:90px}
 .bar{height:8px;border-radius:99px;background:var(--bd);overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;width:0;background:var(--mu);transition:width .08s linear}
 .fx{margin:6px 0;padding:8px;border-left:3px solid var(--bd)}
+.sdiff{margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--bd)}
 .o{color:var(--bad)}.n{color:var(--ok)}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .stat div{background:var(--bg);padding:10px;border-radius:10px;text-align:center}
 .stat b{font-size:17px;display:block}
+.rubric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}
+.rubric-box{background:var(--bg);padding:9px 10px;border-radius:10px;border:1px solid var(--bd)}
 .menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:8px}
 .menu-btn{padding:16px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s}
 .menu-btn:hover{border-color:var(--ac)}
 .menu-btn b{font-size:16px;display:block;margin-bottom:2px}
 .subtab{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
 details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
+ul.tight{margin:4px 0 8px;padding-left:18px}
+ul.tight li{margin:3px 0}
 @media print{
   body{background:#fff;color:#000}
   #nav,.no-print,button,audio{display:none!important}
@@ -95,18 +102,76 @@ const POOL_KR={
   "geography of my country":"한국의 지리 (geography)","making appointments":"약속 잡기 (making appointments)",
   "restaurants":"식당 (restaurants)","TV":"TV 프로그램 (TV)"
 };
-const CATKR={tense:"시제",article:"관사",number:"단수·복수",preposition:"전치사","be-verb":"be동사",other:"기타"};
+const ANGLE_HINTS={
+  atmosphere_spot:"describe physical setting, atmosphere, and a specific spot/detail",
+  routine_steps:"walk through regular habits and step-by-step sequence",
+  first_vs_recent:"contrast first experience with most recent experience or shift in taste",
+  memorable_turning_point:"tell a vivid past episode with a specific turning point or unexpected twist",
+  ask_questions_3_4:"ask 3-4 clear, varied questions in a realistic role-play situation",
+  request_info:"politely request specific practical information and conditions in a role-play",
+  problem_and_alternatives:"explain a concrete problem and propose 2-3 distinct alternatives",
+  past_problem_solved:"narrate a past real-life trouble and how it was resolved step by step",
+  past_vs_now_contrast:"compare past vs. present or two options with concrete examples",
+  trend_and_opinion:"discuss a current social trend or debate with examples and personal stance"
+};
+const CATKR={tense:"시제",article:"관사",number:"단·복수",preposition:"전치사","be-verb":"be동사",other:"기타"};
+const WEAK_META={
+  tense:{label:"과거시제 일관성 훈련",desc:"과거 경험·사건 서술에서 시제 일관성과 과거형 통제력을 다집니다."},
+  unrehearsed:{label:"돌발·낯선 질문 대응 훈련",desc:"암기 스크립트가 통하지 않는 낯선 주제·비교·이슈 질문에서 대응력을 점검합니다."},
+  roleplay:{label:"롤플레이 과제 완수 훈련",desc:"질문 3~4개, 대안 2~3개, 유사 경험 해결 등 요구 기능을 빠짐없이 수행합니다."},
+  expansion:{label:"담화 전개 및 구체성 훈련",desc:"질문 요구 충족, 이유·구체적 사례 제시, 문장 간 연결과 지속성을 다집니다."}
+};
 
 const $=s=>document.querySelector(s),r=a=>a[Math.floor(Math.random()*a.length)];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 const tyTag=t=>t===0?"자기소개":t?TY[t].split("(")[0]:"직접 입력";
-const topicLabel=t=>KR_TOPIC[t]?`${KR_TOPIC[t]} (${t})`:(POOL_KR[t]||t||"기타");
+const topicLabel=t=>!t||t==="custom script"?"직접 입력 질문":KR_TOPIC[t]?`${KR_TOPIC[t]} (${t})`:(POOL_KR[t]||t);
+const famLabel=it=>{
+  if(it && (it.t===null || it.topic==="custom script" || it.isSurvey===null || it.isSurvey===undefined)) return "유형미분류";
+  return it && it.isSurvey===false?"돌발·비서베이":"서베이";
+};
 const isIHPlus=est=>est==="IH"||est==="AL";
 const isFullExam=h=>h.kind==="full" || (!h.kind && ((h.modeLabel||"").includes("전체") || (Array.isArray(h.items)&&h.items.length>=15)));
 
 function loadArr(k){try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
-function loadObj(k){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v&&typeof v==="object"?v:null}catch(e){return null}}
+function loadObj(k){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v&&typeof v==="object"&&!Array.isArray(v)?v:null}catch(e){return null}}
+
+/* P2 (9): Safe localStorage wrapper with quota check, alert, and last-save tracking */
+const SAVE_LABELS={
+  opic_exam_v1:"시험 기록",
+  opic_notes_v1:"공용 이야기",
+  opic_ex_v1:"표현 모음",
+  opic_masters_v1:"소재 정리본",
+  opic_official_v1:"실전 OPIc 성적",
+  opic_custom_v1:"사용자 질문 목록",
+  opic_draft_v1:"진행 중 초안"
+};
+let lastSaveAt=0;
+let lastSaveLabel="";
+
+function safeSetItem(key, value, quiet=false){
+  const label=SAVE_LABELS[key]||key;
+  try{
+    localStorage.setItem(key, value);
+    lastSaveAt=Date.now();
+    lastSaveLabel=label;
+    return true;
+  }catch(e){
+    const isQuota=e&&(e.name==="QuotaExceededError"||e.code===22||e.code===1014||/quota|storage|full/i.test(String(e.message||"")));
+    const msg=isQuota
+      ?`[${label}] 저장 실패: 브라우저 저장 공간이 부족합니다. 백업 JSON으로 내보낸 뒤 오래된 기록이나 항목을 일부 정리해 주세요.`
+      :`[${label}] 저장 실패: ${e&&e.message?e.message:"브라우저 저장소 접근 오류"}`;
+    console.error(msg, e);
+    if(!quiet) alert(msg);
+    return false;
+  }
+}
+
+function fmtLastSave(){
+  if(!lastSaveAt) return "아직 저장 기록 없음";
+  return `${new Date(lastSaveAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} (${lastSaveLabel})`;
+}
 
 const S={
   key:localStorage.getItem("opic_gemini_key")||"",
@@ -114,59 +179,292 @@ const S={
   gistId:localStorage.getItem("opic_gist_id")||"",
   syncMsg:"",
   customTxt:localStorage.getItem("opic_custom_v1")||"",
-  strict:localStorage.getItem("opic_strict_v1")==="1",
+  strict:localStorage.getItem("opic_strict_v1")!=="0",
+  examMode:localStorage.getItem("opic_exam_mode_v1")||"study",
   ttsVol:parseFloat(localStorage.getItem("opic_tts_vol")||"1"),
   lv:7,prev:-1,
   picks:["영화 보기","공원 가기","콘서트 가기","음악 감상하기","조깅","걷기","집에서 보내는 휴가","국내여행","해외여행"],
   fSurvey:"집·동네 거주",fRp:"집·동네 거주",fUnexp:"RANDOM",
   noteTab:"growth",
-  qs:[],i:0,ans:[],ph:0,sec:0,tx:"",interim:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
-  hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
+  qs:[],i:0,ans:[],ph:0,sec:0,tx:"",interim:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",drillKey:"",
+  usedFallback:false,fallbackReason:"",
+  hist:loadArr("opic_exam_v1"),items:[],overallEval:null,fb:[],fbTx:[],fbStatus:[],
+  gradingInFlight:new Set(),isGrading:false,
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
   masters:loadArr("opic_masters_v1"),mFilter:"ALL",
+  official:loadArr("opic_official_v1"),
   mined:[],
   rpUntil:Infinity,pz:0,finishing:false,urls:[],
-  micTest:{active:false,stream:null,ctx:null,raf:0,mr:null,chunks:[],url:"",msg:""}
+  micTest:{active:false,stream:null,ctx:null,raf:0,mr:null,chunks:[],url:"",msg:"",timerId:0,sessionId:0}
 };
+
+function setExamMode(mode){
+  S.examMode=mode==="actual"?"actual":"study";
+  safeSetItem("opic_exam_mode_v1",S.examMode,true);
+}
 
 function trimHist(arr){
   const full=[],focus=[];
   arr.forEach(h=>(isFullExam(h)?full:focus).push(h));
-  const keep=new Set([...full.slice(-30),...focus.slice(-50)]);
+  const keep=new Set([...full.slice(-60),...focus.slice(-80)]);
   return arr.filter(h=>keep.has(h));
 }
 
 const store=()=>{
   S.hist=trimHist(S.hist);
-  try{localStorage.setItem("opic_exam_v1",JSON.stringify(S.hist))}catch(e){alert("브라우저 저장 공간이 부족합니다. 오래된 기록을 백업 후 일부 삭제해 주세요.")}
-  syncPush();
+  if(safeSetItem("opic_exam_v1",JSON.stringify(S.hist))){
+    enqueueSync("push",false);
+  }
 };
-const svN=()=>{try{localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}catch(e){};syncPush()};
-const svE=()=>{try{localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}catch(e){};syncPush()};
-const svM=()=>{try{localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}catch(e){};syncPush()};
-const svKey=v=>{S.key=v.trim();try{localStorage.setItem("opic_gemini_key",S.key)}catch(e){}};
-const svCustom=v=>{S.customTxt=v;try{localStorage.setItem("opic_custom_v1",v)}catch(e){}};
+const svN=()=>{if(safeSetItem("opic_notes_v1",JSON.stringify(S.notes))) enqueueSync("push",false)};
+const svE=()=>{if(safeSetItem("opic_ex_v1",JSON.stringify(S.ex))) enqueueSync("push",false)};
+const svM=()=>{if(safeSetItem("opic_masters_v1",JSON.stringify(S.masters))) enqueueSync("push",false)};
+const svOff=()=>{if(safeSetItem("opic_official_v1",JSON.stringify(S.official))) enqueueSync("push",false)};
+const svKey=v=>{S.key=v.trim();safeSetItem("opic_gemini_key",S.key)};
+const svCustom=v=>{S.customTxt=v;safeSetItem("opic_custom_v1",v)};
 function togStrict(renderFn){
   S.strict=!S.strict;
-  try{localStorage.setItem("opic_strict_v1",S.strict?"1":"0")}catch(e){}
+  safeSetItem("opic_strict_v1",S.strict?"1":"0",true);
   if(renderFn) renderFn();
 }
 
+/* Raw Answer & Grading State Preservation + Elapsed Time Restoration */
+function getElapsedSec(){
+  if(!S.t0) return 0;
+  return Math.max(0,Math.floor((Date.now()-S.t0)/1000));
+}
+
 function saveDraft(){
-  try{
-    localStorage.setItem("opic_draft_v1",JSON.stringify({
-      ts:Date.now(),lv:S.lv,modeLabel:S.modeLabel,examKind:S.examKind,qs:S.qs,i:S.i,t0:S.t0,
-      ans:S.ans.map(a=>a?{tx:a.tx||"",sec:a.sec||0}:{tx:"",sec:0})
-    }));
-  }catch(e){}
+  const prevDraft=loadObj("opic_draft_v1")||{};
+  const elapsedSec=S.t0?getElapsedSec():(prevDraft.elapsedSec||0);
+  const itemsSnapshot=(S.items&&S.items.length)?S.items.map(it=>({
+    n:it.n,t:it.t,topic:it.topic,isSurvey:it.isSurvey===undefined?true:it.isSurvey,angle:it.angle||"",q:it.q,
+    tx:it.tx||"",sec:it.sec||0,
+    gradingStatus:it.gradingStatus||(it.res?"done":(it.errMsg?"failed":"ungraded")),
+    errMsg:it.errMsg||"",
+    res:it.res||null
+  })):[];
+
+  safeSetItem("opic_draft_v1",JSON.stringify({
+    ts:Date.now(),
+    lv:S.lv,
+    strict:S.strict,
+    examMode:S.examMode,
+    modeLabel:S.modeLabel,
+    examKind:S.examKind,
+    drillKey:S.drillKey||"",
+    usedFallback:!!S.usedFallback,
+    fallbackReason:S.fallbackReason||"",
+    qs:S.qs,
+    i:S.i,
+    ph:S.ph||0,
+    elapsedSec,
+    ans:S.ans.map((a,idx)=>{
+      const st=S.fbStatus[idx]||(itemsSnapshot[idx]&&itemsSnapshot[idx].gradingStatus)||((a&&a.tx&&a.tx.trim())?"ungraded":"pending");
+      const rObj=(typeof S.fb[idx]==="object"&&S.fb[idx]&&S.fb[idx].est)?S.fb[idx]:(itemsSnapshot[idx]&&itemsSnapshot[idx].res)||null;
+      return {
+        tx:(a&&a.tx)||"",
+        sec:(a&&a.sec)||0,
+        gradingStatus:rObj?"done":st,
+        errMsg:(itemsSnapshot[idx]&&itemsSnapshot[idx].errMsg)||"",
+        res:rObj
+      };
+    }),
+    items:itemsSnapshot,
+    overallEval:S.overallEval||null
+  }),true);
 }
 const clearDraft=()=>{try{localStorage.removeItem("opic_draft_v1")}catch(e){}};
 function releaseAudio(){S.urls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});S.urls=[]}
 
-/* Audio & Mic Check on Home Screen */
+/* Recent Question & Topic Repetition Reducer */
+function getRecentUsageSummary(){
+  const recent=S.hist.slice(-4);
+  const topicCounts={};
+  const recentQuestions=[];
+  const usedAngles=[];
+  recent.forEach(h=>{
+    (h.items||[]).forEach(it=>{
+      if(it.topic && it.topic!=="custom script"){
+        const k=String(it.topic).toLowerCase();
+        topicCounts[k]=(topicCounts[k]||0)+1;
+      }
+      if(it.angle) usedAngles.push(it.angle);
+      if(it.q) recentQuestions.push(String(it.q).trim());
+    });
+  });
+  return {
+    topicCounts,
+    recentQuestions:recentQuestions.slice(-18),
+    usedAngles:usedAngles.slice(-12)
+  };
+}
+
+function rankByFreshness(candidates, topicCounts){
+  return [...candidates].sort((a,b)=>{
+    const ca=topicCounts[String(a).toLowerCase()]||0;
+    const cb=topicCounts[String(b).toLowerCase()]||0;
+    if(ca!==cb) return ca-cb;
+    return Math.random()-.5;
+  });
+}
+
+function pickFreshAngle(candidates, usedAngles, avoidSet=new Set()){
+  const pool=candidates.filter(a=>!avoidSet.has(a));
+  const list=pool.length?pool:candidates;
+  const unused=list.filter(a=>!usedAngles.includes(a));
+  const chosen=unused.length?r(unused):r(list);
+  avoidSet.add(chosen);
+  return chosen;
+}
+
+/* Official OPIc Calibration Context */
+function buildCalibrationContext(){
+  if(!S.official.length) return "";
+  const latest=S.official.slice(-3).map(o=>`Official OPIc: ${o.actual} vs Predicted: ${o.predicted||"N/A"} (${o.date}${o.note?", note: "+o.note:""})`).join("; ");
+  const diffs=S.official.filter(o=>LV.includes(o.actual)&&LV.includes(o.predicted)).map(o=>LV.indexOf(o.predicted)-LV.indexOf(o.actual));
+  const avgBias=diffs.length?(diffs.reduce((a,b)=>a+b,0)/diffs.length):0;
+  let biasRule="";
+  if(avgBias>0.3) biasRule=`Calibration alert: past predictions overestimated actual official OPIc results by +${avgBias.toFixed(1)} sublevels on average. Be strictly conservative and do not award IH unless all ACTFL criteria are unmistakably sustained.`;
+  else if(avgBias<-0.3) biasRule=`Calibration note: past predictions were ${Math.abs(avgBias).toFixed(1)} sublevels stricter than official OPIc results; maintain objective ACTFL standards.`;
+  return `\n- Real-world official OPIc calibration records: ${latest}. ${biasRule}`;
+}
+
+/* Weakness Analysis */
+function extractWeaknesses(sourceHist=S.hist){
+  const recent=sourceHist.slice(-3);
+  const scores={tense:0,unrehearsed:0,roleplay:0,expansion:0};
+  const evidence={tense:[],unrehearsed:[],roleplay:[],expansion:[]};
+
+  recent.forEach(h=>{
+    (h.items||[]).forEach(it=>{
+      const g=it.res;
+      const tx=(it.tx||"").trim();
+      if(!tx) return;
+      const isPastType=[3,4,8].includes(it.t);
+      const isRpType=[5,6,7,8].includes(it.t);
+      const isUnexp=it.isSurvey===false || [8,9,10].includes(it.t);
+
+      if(g && Array.isArray(g.grammar)){
+        g.grammar.forEach(err=>{
+          if(err.cat==="tense"){
+            scores.tense += isPastType?3:2;
+            if(evidence.tense.length<3) evidence.tense.push(`Q${it.n}: ${err.orig||err.why||"시제 일관성 오류"}`);
+          }
+        });
+      }
+
+      if(isUnexp && g){
+        const unexpGap=/하락|약화|단편|흔들|부족|서베이 대비|drop|struggl|limited|unprepared/i.test(g.unrehearsedControl||"");
+        const lowOnUnexp=LV.includes(g.est) && LV.indexOf(g.est)<LV.indexOf("IH");
+        if(unexpGap || lowOnUnexp){
+          scores.unrehearsed += (unexpGap?2:0) + (lowOnUnexp?1:0);
+          if(evidence.unrehearsed.length<3) evidence.unrehearsed.push(`Q${it.n} (${topicLabel(it.topic)}): ${g.unrehearsedControl||g.fit||"낯선 질문 대응 보완 필요"}`);
+        }
+      }
+
+      if(isRpType && g){
+        const taskTxt=`${g.globalTasks||g.taskCompletion||""} ${g.fit||""}`;
+        const actualRpGap=/누락|빠짐|부족|미흡|적어|안 함|못함|질문.*개|대안.*개|missing|fewer|incomplete|failed to ask|did not provide/i.test(taskTxt);
+        if(actualRpGap){
+          scores.roleplay += 3;
+          if(evidence.roleplay.length<3) evidence.roleplay.push(`Q${it.n}: ${g.globalTasks||g.taskCompletion||"롤플레이 요구 기능 미충족"}`);
+        }
+      }
+
+      if(g){
+        const devTxt=`${g.contextContent||""} ${g.textType||""} ${g.fit||""}`;
+        const devGap=/단편|피상|구체성.*부족|연결.*부족|전개.*부족|비약|수박 겉핥기|fragmented|vague|disjointed|lacks detail|insufficient elaboration/i.test(devTxt);
+        const st=g.struct?g.struct:null;
+        const weakStruct=st?([st.conclusion,st.reason,st.experience,st.closing].filter(Boolean).length<=1):false;
+        if(devGap || weakStruct){
+          scores.expansion += (devGap?2:0) + (weakStruct?1:0);
+          if(evidence.expansion.length<3) evidence.expansion.push(`Q${it.n}: ${g.textType||st?.note||"답변 전개·구체성 보완 필요"}`);
+        }
+      }
+    });
+  });
+
+  return Object.entries(WEAK_META)
+    .map(([key,meta])=>({key,...meta,score:scores[key],evidence:evidence[key]}))
+    .sort((a,b)=>b.score-a.score);
+}
+
+function getLatestDrillComparison(drillKey){
+  if(!drillKey) return null;
+  const matches=S.hist.filter(h=>h.drillKey===drillKey);
+  if(matches.length<2) return null;
+  const prev=matches[matches.length-2];
+  const curr=matches[matches.length-1];
+  const countErr=(h,cat)=>h.items.reduce((s,x)=>s+((x.res&&Array.isArray(x.res.grammar))?x.res.grammar.filter(g=>g.cat===cat).length:0),0);
+  const structRate=h=>{
+    const graded=h.items.filter(x=>x.res&&x.res.struct);
+    if(!graded.length) return 0;
+    const full=graded.filter(x=>{
+      const s=x.res.struct;
+      return [s.conclusion,s.reason,s.experience,s.closing].filter(Boolean).length>=3;
+    }).length;
+    return Math.round(full/graded.length*100);
+  };
+  return {
+    prevEst:overallBadgeText(prev.overallEval,prev.items),
+    currEst:overallBadgeText(curr.overallEval,curr.items),
+    prevTense:countErr(prev,"tense"),
+    currTense:countErr(curr,"tense"),
+    prevStruct:structRate(prev),
+    currStruct:structRate(curr)
+  };
+}
+
+function buildDrillPlan(weakKey){
+  const {topicCounts,usedAngles}=getRecentUsageSummary();
+  const usedSet=new Set(usedAngles);
+  const freshActs=rankByFreshness((S.picks.length?S.picks:["공원 가기","국내여행","요리하기"]).map(toEn), topicCounts);
+  const freshPool=rankByFreshness(POOL, topicCounts);
+
+  if(weakKey==="tense"){
+    return [
+      {n:1,t:3,topic:freshActs[0]||"going to the park",isSurvey:true,drillKey:weakKey,angle:pickFreshAngle(["first_vs_recent","memorable_turning_point"],usedAngles,usedSet)},
+      {n:2,t:4,topic:freshActs[1]||freshActs[0]||"overseas travel",isSurvey:true,drillKey:weakKey,angle:pickFreshAngle(["memorable_turning_point","past_problem_solved"],usedAngles,usedSet)},
+      {n:3,t:4,topic:freshPool[0]||"holidays",isSurvey:false,drillKey:weakKey,angle:pickFreshAngle(["past_problem_solved","first_vs_recent"],usedAngles,usedSet)}
+    ];
+  }
+  if(weakKey==="unrehearsed"){
+    return [
+      {n:1,t:9,topic:freshPool[0]||"public transportation",isSurvey:false,drillKey:weakKey,angle:pickFreshAngle(["past_vs_now_contrast","atmosphere_spot"],usedAngles,usedSet)},
+      {n:2,t:4,topic:freshPool[1]||"health and hospitals",isSurvey:false,drillKey:weakKey,angle:pickFreshAngle(["memorable_turning_point","past_problem_solved"],usedAngles,usedSet)},
+      {n:3,t:10,topic:freshPool[2]||"internet and technology",isSurvey:false,drillKey:weakKey,angle:pickFreshAngle(["trend_and_opinion"],usedAngles,usedSet)}
+    ];
+  }
+  if(weakKey==="roleplay"){
+    const rpTopic=toEn(S.fRp||"집·동네 거주");
+    const isSurveyTopic=HOME_SURVEY.includes(S.fRp)||S.picks.includes(S.fRp);
+    return [
+      {n:1,t:r([5,6]),topic:rpTopic,isSurvey:isSurveyTopic,drillKey:weakKey,angle:pickFreshAngle(["ask_questions_3_4","request_info"],usedAngles,usedSet)},
+      {n:2,t:7,topic:rpTopic,isSurvey:isSurveyTopic,drillKey:weakKey,angle:pickFreshAngle(["problem_and_alternatives"],usedAngles,usedSet)},
+      {n:3,t:8,topic:freshPool[0]||rpTopic,isSurvey:false,drillKey:weakKey,angle:pickFreshAngle(["past_problem_solved","memorable_turning_point"],usedAngles,usedSet)}
+    ];
+  }
+  return [
+    {n:1,t:1,topic:freshActs[0]||"listening to music",isSurvey:true,drillKey:weakKey,angle:pickFreshAngle(["atmosphere_spot","routine_steps"],usedAngles,usedSet)},
+    {n:2,t:4,topic:freshActs[1]||freshActs[0]||"domestic travel",isSurvey:true,drillKey:weakKey,angle:pickFreshAngle(["memorable_turning_point","first_vs_recent"],usedAngles,usedSet)},
+    {n:3,t:10,topic:freshPool[0]||"internet and technology",isSurvey:false,drillKey:weakKey,angle:pickFreshAngle(["trend_and_opinion","past_vs_now_contrast"],usedAngles,usedSet)}
+  ];
+}
+
+async function startWeakDrill(weakKey, isRetest=false){
+  const meta=WEAK_META[weakKey]||WEAK_META.expansion;
+  const plan=buildDrillPlan(weakKey);
+  const label=`${isRetest?"재평가 · ":""}${meta.label}`;
+  await generateFromPlan(plan, "drill_"+weakKey, label, weakKey);
+}
+
+/* P2 (10): Mic Test with Session ID & Timer Cleanup */
 function stopMicTest(keepUrl=true){
   const mt=S.micTest;
+  mt.sessionId++;
   mt.active=false;
+  if(mt.timerId){clearTimeout(mt.timerId);mt.timerId=0}
   if(mt.raf){cancelAnimationFrame(mt.raf);mt.raf=0}
   if(mt.mr&&mt.mr.state!=="inactive"){try{mt.mr.stop()}catch(e){}}
   if(mt.stream){try{mt.stream.getTracks().forEach(t=>t.stop())}catch(e){}mt.stream=null}
@@ -177,10 +475,15 @@ function stopMicTest(keepUrl=true){
 async function startMicTest(){
   stopMicTest(false);
   const mt=S.micTest;
+  const mySession=mt.sessionId;
   mt.msg="마이크 권한 요청 중…";
   updateMicTestUI();
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(mt.sessionId!==mySession){
+      stream.getTracks().forEach(t=>t.stop());
+      return;
+    }
     mt.stream=stream;
     mt.active=true;
     const AC=window.AudioContext||window.webkitAudioContext;
@@ -196,9 +499,9 @@ async function startMicTest(){
     try{
       const mr=new MediaRecorder(stream);
       mt.mr=mr;
-      mr.ondataavailable=e=>{if(e.data&&e.data.size>0)mt.chunks.push(e.data)};
+      mr.ondataavailable=e=>{if(mt.sessionId===mySession && e.data&&e.data.size>0)mt.chunks.push(e.data)};
       mr.onstop=()=>{
-        if(mt.chunks.length){
+        if(mt.sessionId===mySession && mt.chunks.length){
           mt.url=URL.createObjectURL(new Blob(mt.chunks,{type:mr.mimeType||"audio/webm"}));
           mt.msg="✓ 테스트 녹음 완료! 아래 재생 버튼으로 목소리 크기와 음질을 들어보세요.";
           updateMicTestUI();
@@ -214,7 +517,7 @@ async function startMicTest(){
     updateMicTestUI();
 
     const tick=()=>{
-      if(!mt.active) return;
+      if(!mt.active || mt.sessionId!==mySession) return;
       analyser.getByteTimeDomainData(data);
       let sum=0;
       for(let i=0;i<data.length;i++){const v=(data[i]-128)/128;sum+=v*v}
@@ -231,10 +534,15 @@ async function startMicTest(){
     };
     tick();
 
-    setTimeout(()=>{
-      if(mt.active) stopMicTest(true);
+    mt.timerId=setTimeout(()=>{
+      mt.timerId=0;
+      if(mt.active && mt.sessionId===mySession){
+        stopMicTest(true);
+        updateMicTestUI();
+      }
     },5000);
   }catch(e){
+    if(mt.sessionId!==mySession) return;
     mt.active=false;
     mt.msg="마이크 접근이 차단되었습니다. 브라우저 주소창 왼쪽 자물쇠 아이콘에서 마이크 권한을 '허용'으로 바꿔주세요.";
     updateMicTestUI();
@@ -252,7 +560,7 @@ function updateMicTestUI(){
     </div>
     <div class="row" style="margin-top:6px">
       <span class="mu" style="white-space:nowrap">출력 음량</span>
-      <input type="range" min="0.2" max="1" step="0.1" value="${S.ttsVol}" oninput="S.ttsVol=+this.value;localStorage.setItem('opic_tts_vol',S.ttsVol);$('#vol_lbl').textContent=Math.round(S.ttsVol*100)+'%'" style="flex:1;padding:0">
+      <input type="range" min="0.2" max="1" step="0.1" value="${S.ttsVol}" oninput="S.ttsVol=+this.value;safeSetItem('opic_tts_vol',String(S.ttsVol),true);$('#vol_lbl').textContent=Math.round(S.ttsVol*100)+'%'" style="flex:1;padding:0">
       <span class="mu" id="vol_lbl" style="width:40px;text-align:right">${Math.round(S.ttsVol*100)}%</span>
     </div>
     <div class="bar"><i id="mictest_bar" style="width:0%"></i></div>
@@ -274,85 +582,190 @@ function testSpeaker(){
   }catch(e){alert("음성 출력을 지원하지 않는 브라우저입니다.")}
 }
 
-/* GitHub Gist Sync & File Export / Import / Share */
+/* P0 (1): Serialized GitHub Gist Sync Queue + Safe Fetch/Parse Guard (No Overwrite on Failure) */
 const GIST_FILE="opic_trainer_backup_v1.json";
 const GIST_DESC="OPIc Trainer Sync Data (자동 생성됨 - 삭제하지 마세요)";
+let syncChain=Promise.resolve();
 
 function ghHeaders(){
   return {"Authorization":"Bearer "+S.ghToken,"Accept":"application/vnd.github+json","Content-Type":"application/json"};
 }
 
-async function findGist(){
-  if(S.gistId) return S.gistId;
-  const res=await fetch("https://api.github.com/gists?per_page=50",{headers:ghHeaders()});
-  if(!res.ok) throw new Error("토큰 인증 실패 ("+res.status+")");
-  const list=await res.json();
-  const found=list.find(g=>g.files&&g.files[GIST_FILE]);
-  if(found){
-    S.gistId=found.id;
-    try{localStorage.setItem("opic_gist_id",S.gistId)}catch(e){}
-    return S.gistId;
-  }
-  return null;
+function enqueueSync(mode, manual=false){
+  if(!S.ghToken) return Promise.resolve();
+  const task=syncChain.then(()=> mode==="pull" ? runSyncPullSerialized(manual) : runSyncPushSerialized(manual));
+  syncChain=task.catch(()=>{});
+  return task;
 }
 
-async function syncPush(manual=false){
+async function resolveGistId(){
+  if(S.gistId) return {id:S.gistId, ok:true};
+  const res=await fetchWithTimeout("https://api.github.com/gists?per_page=50",{headers:ghHeaders()},15000);
+  if(!res.ok) throw new Error("Gist 목록 조회 실패 (HTTP "+res.status+")");
+  const list=await res.json();
+  if(!Array.isArray(list)) throw new Error("Gist 목록 응답 형식 오류");
+  const found=list.find(g=>g && g.files && g.files[GIST_FILE]);
+  if(found){
+    S.gistId=found.id;
+    safeSetItem("opic_gist_id",S.gistId,true);
+    return {id:S.gistId, ok:true};
+  }
+  return {id:null, ok:true};
+}
+
+function mergeHistSafely(localHist, remoteHist){
+  const byTs=new Map();
+  [...(Array.isArray(remoteHist)?remoteHist:[]),...(Array.isArray(localHist)?localHist:[])].forEach(h=>{
+    if(!h||typeof h!=="object"||!h.ts||!Array.isArray(h.items)) return;
+    const key=String(h.ts)+"_"+(h.modeLabel||"");
+    const prev=byTs.get(key);
+    if(!prev) byTs.set(key,h);
+    else{
+      const prevGraded=(prev.items||[]).filter(x=>x&&x.res).length;
+      const curGraded=(h.items||[]).filter(x=>x&&x.res).length;
+      if(curGraded>=prevGraded) byTs.set(key,h);
+    }
+  });
+  return trimHist([...byTs.values()].sort((a,b)=>(a.ts||0)-(b.ts||0)));
+}
+
+function mergeById(localArr, remoteArr){
+  const map=new Map();
+  [...(Array.isArray(remoteArr)?remoteArr:[]),...(Array.isArray(localArr)?localArr:[])].forEach(item=>{
+    if(!item||typeof item!=="object") return;
+    const k=item.id||(item.t?`n_${item.t}`:item.e?`e_${item.e}`:JSON.stringify(item).slice(0,40));
+    if(!map.has(k)) map.set(k,item);
+  });
+  return [...map.values()];
+}
+
+function isValidBackupPayload(d){
+  if(!d || typeof d!=="object" || Array.isArray(d)) return false;
+  const arrKeys=["hist","notes","ex","masters","official"];
+  return arrKeys.every(k=>d[k]===undefined || Array.isArray(d[k]));
+}
+
+async function runSyncPushSerialized(manual=false){
   if(!S.ghToken) return;
   try{
-    S.syncMsg="클라우드 저장 중…";updateSyncUI();
-    const payload=JSON.stringify({updatedAt:Date.now(),hist:trimHist(S.hist),notes:S.notes,ex:S.ex,masters:S.masters,customTxt:S.customTxt});
-    const gid=await findGist();
+    S.syncMsg="동기화 진행 중 (원격 상태 확인)…";updateSyncUI();
+    const {id:gid}=await resolveGistId();
+
+    let mergedHist=trimHist(S.hist);
+    let mergedMasters=S.masters;
+    let mergedNotes=S.notes;
+    let mergedEx=S.ex;
+    let mergedOfficial=S.official;
+
+    if(gid){
+      // 원격 Gist 조회 실패 시 덮어쓰지 않고 즉시 중단
+      const gRes=await fetchWithTimeout(`https://api.github.com/gists/${gid}`,{headers:ghHeaders()},15000);
+      if(!gRes.ok){
+        throw new Error(`원격 Gist 조회 실패(HTTP ${gRes.status}) — 기존 기록 보호를 위해 저장을 중단했습니다.`);
+      }
+      const gData=await gRes.json();
+      const raw=gData?.files?.[GIST_FILE]?.content;
+      if(typeof raw==="string" && raw.trim().length>0){
+        let remote;
+        try{
+          remote=JSON.parse(raw);
+        }catch(parseErr){
+          // 원격 데이터 파싱 실패 시 로컬 데이터만으로 덮어쓰지 않고 중단
+          throw new Error("원격 백업 JSON 파싱 실패 — 원격/로컬 데이터 보호를 위해 덮어쓰기를 중단했습니다.");
+        }
+        if(!isValidBackupPayload(remote)){
+          throw new Error("원격 백업 데이터 구조가 유효하지 않습니다 — 덮어쓰기를 중단했습니다.");
+        }
+        mergedHist=mergeHistSafely(mergedHist, remote.hist);
+        mergedMasters=mergeById(mergedMasters, remote.masters);
+        mergedNotes=mergeById(mergedNotes, remote.notes);
+        mergedEx=mergeById(mergedEx, remote.ex);
+        mergedOfficial=mergeById(mergedOfficial, remote.official);
+
+        S.hist=mergedHist;S.masters=mergedMasters;S.notes=mergedNotes;S.ex=mergedEx;S.official=mergedOfficial;
+        safeSetItem("opic_exam_v1",JSON.stringify(S.hist),true);
+        safeSetItem("opic_masters_v1",JSON.stringify(S.masters),true);
+        safeSetItem("opic_notes_v1",JSON.stringify(S.notes),true);
+        safeSetItem("opic_ex_v1",JSON.stringify(S.ex),true);
+        safeSetItem("opic_official_v1",JSON.stringify(S.official),true);
+      }
+    }
+
+    const payload=JSON.stringify({updatedAt:Date.now(),hist:mergedHist,notes:mergedNotes,ex:mergedEx,masters:mergedMasters,official:mergedOfficial,customTxt:S.customTxt});
     const url=gid?`https://api.github.com/gists/${gid}`:"https://api.github.com/gists";
     const method=gid?"PATCH":"POST";
     const body=gid?{files:{[GIST_FILE]:{content:payload}}}:{description:GIST_DESC,public:false,files:{[GIST_FILE]:{content:payload}}};
-    const res=await fetch(url,{method,headers:ghHeaders(),body:JSON.stringify(body)});
-    if(!res.ok) throw new Error("저장 실패 ("+res.status+")");
+    const res=await fetchWithTimeout(url,{method,headers:ghHeaders(),body:JSON.stringify(body)},15000);
+    if(!res.ok) throw new Error("원격 저장 실패 (HTTP "+res.status+")");
     const data=await res.json();
-    if(data.id&&!S.gistId){S.gistId=data.id;try{localStorage.setItem("opic_gist_id",S.gistId)}catch(e){}}
-    S.syncMsg="동기화 완료 ("+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+")";
+    if(data.id&&!S.gistId){S.gistId=data.id;safeSetItem("opic_gist_id",S.gistId,true)}
+    S.syncMsg="동기화 성공 ("+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+")";
+    updateSyncUI();
+    if(manual) alert(S.syncMsg);
   }catch(e){
-    S.syncMsg="동기화 오류: "+e.message;
+    S.syncMsg="동기화 실패: "+(e&&e.message?e.message:"알 수 없는 오류");
+    updateSyncUI();
+    if(manual) alert(S.syncMsg);
   }
-  updateSyncUI();
-  if(manual) alert(S.syncMsg);
 }
 
-async function syncPull(silent=false){
+async function runSyncPullSerialized(silent=false){
   if(!S.ghToken) return;
   try{
-    S.syncMsg="불러오는 중…";updateSyncUI();
-    const gid=await findGist();
-    if(!gid){await syncPush(false);return}
-    const res=await fetch(`https://api.github.com/gists/${gid}`,{headers:ghHeaders()});
-    if(!res.ok) throw new Error("불러오기 실패 ("+res.status+")");
+    S.syncMsg="원격 데이터 조회 및 병합 중…";updateSyncUI();
+    const {id:gid}=await resolveGistId();
+    if(!gid){
+      await runSyncPushSerialized(false);
+      return;
+    }
+    const res=await fetchWithTimeout(`https://api.github.com/gists/${gid}`,{headers:ghHeaders()},15000);
+    if(!res.ok) throw new Error("원격 조회 실패 (HTTP "+res.status+")");
     const data=await res.json();
     const raw=data?.files?.[GIST_FILE]?.content;
-    if(raw){
-      const d=JSON.parse(raw);
-      if(Array.isArray(d.hist)){S.hist=trimHist(d.hist);localStorage.setItem("opic_exam_v1",JSON.stringify(S.hist))}
-      if(Array.isArray(d.notes)){S.notes=d.notes;localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}
-      if(Array.isArray(d.ex)){S.ex=d.ex;localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}
-      if(Array.isArray(d.masters)){S.masters=d.masters;localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}
-      if(typeof d.customTxt==="string"){S.customTxt=d.customTxt;localStorage.setItem("opic_custom_v1",S.customTxt)}
+    if(typeof raw==="string" && raw.trim().length>0){
+      let d;
+      try{
+        d=JSON.parse(raw);
+      }catch(parseErr){
+        throw new Error("원격 데이터 JSON 파싱 실패 — 기존 로컬 데이터를 유지합니다.");
+      }
+      if(!isValidBackupPayload(d)) throw new Error("원격 백업 데이터 구조 오류 — 기존 로컬 데이터를 유지합니다.");
+
+      S.hist=mergeHistSafely(S.hist, d.hist);
+      S.notes=mergeById(S.notes, d.notes);
+      S.ex=mergeById(S.ex, d.ex);
+      S.masters=mergeById(S.masters, d.masters);
+      S.official=mergeById(S.official, d.official);
+      safeSetItem("opic_exam_v1",JSON.stringify(S.hist),true);
+      safeSetItem("opic_masters_v1",JSON.stringify(S.masters),true);
+      safeSetItem("opic_notes_v1",JSON.stringify(S.notes),true);
+      safeSetItem("opic_ex_v1",JSON.stringify(S.ex),true);
+      safeSetItem("opic_official_v1",JSON.stringify(S.official),true);
+      if(!S.customTxt && typeof d.customTxt==="string"){S.customTxt=d.customTxt;safeSetItem("opic_custom_v1",S.customTxt,true)}
     }
-    S.syncMsg="최신 데이터 동기화됨 ("+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+")";
-    if(!silent){home();alert("클라우드에서 기록·정리본·이야기·표현을 불러왔습니다.")}
+    S.syncMsg="병합 동기화 성공 ("+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+")";
+    updateSyncUI();
+    if(!silent){home();alert("클라우드 데이터와 기존 기록을 충돌 없이 병합했습니다.")}
   }catch(e){
-    S.syncMsg="불러오기 오류: "+e.message;
+    S.syncMsg="동기화 실패: "+(e&&e.message?e.message:"알 수 없는 오류");
+    updateSyncUI();
     if(!silent) alert(S.syncMsg);
   }
-  updateSyncUI();
 }
 
 function svGhToken(v){
   S.ghToken=v.trim();S.gistId="";
   try{localStorage.setItem("opic_gh_token",S.ghToken);localStorage.removeItem("opic_gist_id")}catch(e){}
-  if(S.ghToken) syncPull(false);
+  if(S.ghToken) enqueueSync("pull",false);
   else{S.syncMsg="";home()}
 }
 
 function updateSyncUI(){
-  const e=$("#syncst");if(e) e.textContent=S.syncMsg||(S.ghToken?"연결됨":"미설정");
+  const e=$("#syncst");
+  if(!e) return;
+  const isFail=S.syncMsg.startsWith("동기화 실패");
+  e.style.color=isFail?"var(--bad)":"";
+  e.textContent=S.syncMsg||(S.ghToken?"연결됨":"미설정");
 }
 
 function downloadBlob(blob, filename){
@@ -364,7 +777,7 @@ function downloadBlob(blob, filename){
 }
 
 function makeBackupObj(){
-  return {exportedAt:new Date().toISOString(),hist:S.hist,notes:S.notes,ex:S.ex,masters:S.masters,customTxt:S.customTxt};
+  return {schemaVersion:1,exportedAt:new Date().toISOString(),hist:S.hist,notes:S.notes,ex:S.ex,masters:S.masters,official:S.official,customTxt:S.customTxt};
 }
 
 function exportBackup(){
@@ -373,17 +786,17 @@ function exportBackup(){
 }
 
 async function shareBackup(){
+  alert("⚠️ 주의: 백업 파일이나 공유 텍스트에 API 키·토큰이 포함되지 않도록 확인하고, 외부 공개 채널에는 공유하지 마세요.");
   const jsonStr=JSON.stringify(makeBackupObj(),null,2);
   const fname=`opic_backup_${new Date().toISOString().slice(0,10)}.json`;
   const file=new File([jsonStr],fname,{type:"application/json"});
   if(navigator.canShare && navigator.canShare({files:[file]})){
-    try{await navigator.share({title:"OPIc 트레이너 백업 데이터",text:"OPIc 모의시험 기록·정리본·노트 백업 파일",files:[file]});return}catch(e){if(e.name==="AbortError")return}
+    try{await navigator.share({title:"OPIc 트레이너 백업 데이터",text:"OPIc 모의시험 기록·정리본·실전검증 백업 파일",files:[file]});return}catch(e){if(e.name==="AbortError")return}
   }
   if(navigator.share){
     try{await navigator.share({title:"OPIc 트레이너 백업",text:jsonStr});return}catch(e){if(e.name==="AbortError")return}
   }
   exportBackup();
-  alert("이 브라우저는 직접 파일 공유 시트를 지원하지 않아 백업 파일을 기기에 다운로드했습니다.");
 }
 
 function importBackup(inp){
@@ -392,16 +805,32 @@ function importBackup(inp){
   reader.onload=()=>{
     try{
       const d=JSON.parse(reader.result);
-      if(!d||typeof d!=="object") throw new Error("형식 오류");
-      if(Array.isArray(d.hist)){S.hist=trimHist(d.hist);localStorage.setItem("opic_exam_v1",JSON.stringify(S.hist))}
-      if(Array.isArray(d.notes)){S.notes=d.notes;localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}
-      if(Array.isArray(d.ex)){S.ex=d.ex;localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}
-      if(Array.isArray(d.masters)){S.masters=d.masters;localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}
-      if(typeof d.customTxt==="string"){S.customTxt=d.customTxt;localStorage.setItem("opic_custom_v1",S.customTxt)}
-      syncPush(false);
-      alert("백업 파일이 성공적으로 복원되었습니다!");
+      if(!isValidBackupPayload(d)) throw new Error("백업 JSON 데이터 구조가 올바르지 않습니다.");
+      const nextHist=mergeHistSafely(S.hist, d.hist);
+      const nextNotes=mergeById(S.notes, d.notes);
+      const nextEx=mergeById(S.ex, d.ex);
+      const nextMasters=mergeById(S.masters, d.masters);
+      const nextOfficial=mergeById(S.official, d.official);
+      const nextCustom=(typeof d.customTxt==="string")?d.customTxt:S.customTxt;
+
+      S.hist=nextHist;S.notes=nextNotes;S.ex=nextEx;S.masters=nextMasters;S.official=nextOfficial;S.customTxt=nextCustom;
+      safeSetItem("opic_exam_v1",JSON.stringify(S.hist),true);
+      safeSetItem("opic_masters_v1",JSON.stringify(S.masters),true);
+      safeSetItem("opic_notes_v1",JSON.stringify(S.notes),true);
+      safeSetItem("opic_ex_v1",JSON.stringify(S.ex),true);
+      safeSetItem("opic_official_v1",JSON.stringify(S.official),true);
+      if(typeof d.customTxt==="string") safeSetItem("opic_custom_v1",S.customTxt,true);
+
+      enqueueSync("push",false);
+      alert("기존 기록을 유지하면서 백업 데이터가 안전하게 병합 복원되었습니다!");
       home();
-    }catch(e){alert("올바른 백업 JSON 파일이 아닙니다.")}
+    }catch(e){
+      alert("백업 복원 실패: "+(e&&e.message?e.message:"올바른 백업 JSON 파일이 아닙니다."));
+    }
+    inp.value="";
+  };
+  reader.onerror=()=>{
+    alert("백업 파일을 읽는 중 오류가 발생했습니다.");
     inp.value="";
   };
   reader.readAsText(f);
@@ -420,51 +849,68 @@ h2{font-size:13pt;color:#2f6fed;margin-top:16px}
 </style></head><body><h1>${esc(title)}</h1>${bodyHtml}</body></html>`;
 }
 
-function reportToHtml(items, modeLabel, lvIdx, wasStrict){
-  const head=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 유형: ${esc(modeLabel)} · 목표 ${LV[lvIdx]} · 추정 평균 ${overall(items)} ${wasStrict?"(실전 칼채점)":""}</p>`;
+function overallBadgeText(ev, items){
+  if(ev && LV.includes(ev.est)) return ev.est;
+  return "판정 보류";
+}
+
+function reportToHtml(items, modeLabel, lvIdx, wasStrict, ev=null){
+  const head=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 유형: ${esc(modeLabel)} · 목표 ${LV[lvIdx]} · 보수적 종합 추정 ${overallBadgeText(ev,items)} ${wasStrict?"(보수적 ACTFL 기준)":""}</p>`;
+  const evHtml=ev?`<div class="box"><h2>2차 전체 종합 판정 (ACTFL 4대 영역 + 낯선 질문 대응력)</h2>
+    <p><b>예상 등급:</b> ${esc(ev.est)} · <b>신뢰도 및 한계:</b> ${esc(ev.confidence||"-")}</p>
+    <p><b>낯선 질문(돌발·비서베이) 대응력:</b> ${esc(ev.unrehearsedCoping||"-")}</p>
+    <p><b>일관성·안정성:</b> ${esc(ev.consistency||"-")}</p>
+    <p><b>IH 가능성을 높이는 근거:</b> ${esc((ev.ihBoosters||[]).join(" / ")||"-")}</p>
+    <p><b>IH 판정을 가로막는 핵심 결함:</b> ${esc((ev.ihBlockers||[]).join(" / ")||"-")}</p>
+    <p><b>보수적 판정 사유:</b> ${esc(ev.rationale||"-")}</p></div>`:"";
   const rows=items.map(it=>{
     const g=it.res;
     const fbHtml=g?`
-      <p><b>추정 등급:</b> ${esc(g.est)} · <b>적합도:</b> ${esc(g.fit)}</p>
-      <p><b>유창성/구성:</b> ${esc(g.fluency)} / ${esc(g.structure)}</p>
+      <p><b>문항 진단 수준:</b> ${esc(g.est)} · <b>Global Tasks:</b> ${esc(g.globalTasks||g.taskCompletion||"-")}</p>
+      <p><b>Context/Content:</b> ${esc(g.contextContent||"-")} · <b>Text Type:</b> ${esc(g.textType||g.contentFlow||"-")}</p>
+      <p><b>Accuracy/Comprehensibility:</b> ${esc(g.accuracyNote||g.deliveryNote||"-")}</p>
+      ${g.unrehearsedControl?`<p><b>낯선 질문 대응력:</b> ${esc(g.unrehearsedControl)}</p>`:""}
+      ${(g.sentenceDiffs||[]).length?`<p><b>원문 유지 문장별 교정:</b><br>${g.sentenceDiffs.map(d=>`<span class="bad">${esc(d.orig)}</span> → <span class="ok">${esc(d.fix)}</span> (${esc(d.why)})`).join("<br>")}</p>`:""}
       ${(g.grammar||[]).length?`<p><b>문법 교정:</b><br>${g.grammar.map(x=>`<span class="bad">${esc(x.orig)}</span> → <span class="ok">${esc(x.fix)}</span> (${esc(x.why)})`).join("<br>")}</p>`:""}
       ${(g.natural||[]).length?`<p><b>자연스러운 표현:</b><br>${g.natural.map(x=>`<span class="bad">${esc(x.orig)}</span> → <span class="ok">${esc(x.fix)}</span> (${esc(x.why)})`).join("<br>")}</p>`:""}
       ${(g.phrases||[]).length?`<p><b>추천 표현:</b> ${g.phrases.map(esc).join(" / ")}</p>`:""}
-    `:`<p class="mu">채점 결과 없음</p>`;
-    return `<div class="box"><h2>Q${it.n} [${tyTag(it.t)}] ${esc(it.topic||"")}</h2>
+    `:`<p class="mu">${esc(it.errMsg||"미채점 또는 채점 실패")}</p>`;
+    return `<div class="box"><h2>Q${it.n} [${famLabel(it)} · ${tyTag(it.t)}] ${esc(topicLabel(it.topic))}</h2>
       <p><b>질문:</b> ${esc(it.q)}</p>
       <p><b>내 답변:</b> ${esc(it.tx||"(무응답)")}</p>
       ${fbHtml}</div>`;
   }).join("");
-  return head+rows;
+  return head+evHtml+rows;
 }
 
 function exportReportDoc(){
-  const html=buildDocHtml(`OPIc 채점 리포트 - ${S.modeLabel}`, reportToHtml(S.items, S.modeLabel, S.lv, false));
+  const html=buildDocHtml(`OPIc 채점 리포트 - ${S.modeLabel}`, reportToHtml(S.items, S.modeLabel, S.lv, !!S.strict, S.overallEval));
   const blob=new Blob(["\ufeff",html],{type:"application/msword;charset=utf-8"});
   downloadBlob(blob, `OPIc_리포트_${new Date().toISOString().slice(0,10)}.doc`);
 }
 
 async function shareReport(){
-  const txt=`[OPIc 채점 리포트 · ${S.modeLabel}]\n목표: ${LV[S.lv]} / 추정 평균: ${overall(S.items)}\n\n`+
-    S.items.map(it=>`Q${it.n}. ${it.q}\nA: ${it.tx||"(무응답)"}${it.res?`\n→ 추정 ${it.res.est} | ${it.res.fit}`:""}`).join("\n\n");
+  const txt=`[OPIc 채점 리포트 · ${S.modeLabel}]\n목표: ${LV[S.lv]} / 보수적 종합 추정: ${overallBadgeText(S.overallEval,S.items)}\n\n`+
+    S.items.map(it=>`Q${it.n}. ${it.q}\nA: ${it.tx||"(무응답)"}${it.res?`\n→ 문항 ${it.res.est} | ${it.res.globalTasks||it.res.fit}`:""}`).join("\n\n");
   if(navigator.share){
     try{await navigator.share({title:`OPIc 리포트 (${S.modeLabel})`,text:txt});return}catch(e){if(e.name==="AbortError")return}
   }
   if(navigator.clipboard){
     await navigator.clipboard.writeText(txt);
-    alert("리포트 전체 내용이 클립보드에 복사되었습니다. 원하는 곳에 붙여넣기 하세요.");
+    alert("리포트 전체 내용이 클립보드에 복사되었습니다.");
   }
 }
 
 function exportMastersDoc(){
   if(!S.masters.length){alert("내보낼 정리본이 없습니다.");return}
-  const body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 총 ${S.masters.length}개 완성 스크립트</p>`+
+  const body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 총 ${S.masters.length}개 소재 스크립트</p>`+
     S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(m.topic))}] (${esc(m.est)})</h2>
       <p><b>Q.</b> ${esc(m.q)}</p>
-      <p><b>완성 스크립트:</b><br>${esc(m.polished||m.orig)}</p>
+      ${m.reusableTopics?`<p class="mu">활용 가능 주제: ${esc(m.reusableTopics)}</p>`:""}
+      <p><b>원문 의미 유지 교정본:</b><br>${esc(m.polished||m.orig)}</p>
+      ${(m.sentenceDiffs||[]).length?`<p class="mu">문장별 비교:<br>${m.sentenceDiffs.map(d=>`${esc(d.orig)} → <b>${esc(d.fix)}</b> (${esc(d.why)})`).join("<br>")}</p>`:""}
       ${m.phrases&&m.phrases.length?`<p class="mu">핵심 표현: ${m.phrases.map(esc).join(" / ")}</p>`:""}</div>`).join("");
-  const html=buildDocHtml("OPIc 주제별 완성 스크립트 정리본", body);
+  const html=buildDocHtml("OPIc 주제별 소재 스크립트 정리본", body);
   const blob=new Blob(["\ufeff",html],{type:"application/msword;charset=utf-8"});
   downloadBlob(blob, `OPIc_정리본_${new Date().toISOString().slice(0,10)}.doc`);
 }
@@ -473,7 +919,7 @@ async function shareMasters(){
   if(!S.masters.length){alert("공유할 정리본이 없습니다.");return}
   const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(m.topic)} · ${m.est}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
   if(navigator.share){
-    try{await navigator.share({title:"OPIc 완성 스크립트 정리본",text:txt});return}catch(e){if(e.name==="AbortError")return}
+    try{await navigator.share({title:"OPIc 소재 스크립트 정리본",text:txt});return}catch(e){if(e.name==="AbortError")return}
   }
   if(navigator.clipboard){
     await navigator.clipboard.writeText(txt);
@@ -482,9 +928,9 @@ async function shareMasters(){
 }
 
 function exportAllDoc(){
-  let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 시험 기록 ${S.hist.length}회 · 정리본 ${S.masters.length}개 · 이야기 ${S.notes.length}개 · 표현 ${S.ex.length}개</p>`;
+  let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 시험 기록 ${S.hist.length}회 · 정리본 ${S.masters.length}개 · 실전검증 ${S.official.length}건 · 이야기 ${S.notes.length}개 · 표현 ${S.ex.length}개</p>`;
   if(S.masters.length){
-    body+=`<h1>1. 완성 스크립트 정리본</h1>`+S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(m.topic))}] (${esc(m.est)})</h2><p><b>Q.</b> ${esc(m.q)}</p><p>${esc(m.polished||m.orig)}</p></div>`).join("");
+    body+=`<h1>1. 소재 스크립트 정리본</h1>`+S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(m.topic))}] (${esc(m.est)})</h2><p><b>Q.</b> ${esc(m.q)}</p><p>${esc(m.polished||m.orig)}</p></div>`).join("");
   }
   if(S.notes.length){
     body+=`<h1>2. 공용 이야기</h1>`+S.notes.map(n=>`<div class="box"><h2>${esc(n.t)}</h2><p class="mu">키워드: ${esc(n.k)}</p><p>${esc(n.f)}</p></div>`).join("");
@@ -493,7 +939,7 @@ function exportAllDoc(){
     body+=`<h1>3. 표현 모음</h1><div class="box"><ul>`+S.ex.map(x=>`<li><b>${esc(x.e)}</b> ${x.m?"- "+esc(x.m):""}</li>`).join("")+`</ul></div>`;
   }
   if(S.hist.length){
-    body+=`<h1>4. 시험 기록 요약</h1>`+S.hist.slice().reverse().map((h,i)=>`<div class="box"><h2>#${S.hist.length-i} · ${new Date(h.ts).toLocaleString("ko-KR")} (${esc(h.modeLabel||"모의고사")})</h2>`+reportToHtml(h.items,h.modeLabel||"모의고사",h.lv,!!h.strict)+`</div>`).join("");
+    body+=`<h1>4. 시험 기록 요약</h1>`+S.hist.slice().reverse().map((h,i)=>`<div class="box"><h2>#${S.hist.length-i} · ${new Date(h.ts).toLocaleString("ko-KR")} (${esc(h.modeLabel||"모의고사")})</h2>`+reportToHtml(h.items,h.modeLabel||"모의고사",h.lv,!!h.strict,h.overallEval||null)+`</div>`).join("");
   }
   const html=buildDocHtml("OPIc 모의시험 트레이너 전체 학습 자료", body);
   const blob=new Blob(["\ufeff",html],{type:"application/msword;charset=utf-8"});
@@ -521,33 +967,172 @@ const live=()=>{
   e.textContent=full||S.srStatus||"";
 };
 
-/* Gemini API Helper (Text + Audio Transcription Fallback) */
-async function askAI(prompt, jsonMode=true){
-  if(!S.key) return null;
+/* P0 (2) & P2 (11): Atomic Semaphore for API Concurrency + Timeout + Retry-After & Backoff */
+const API_MAX_CONCURRENT=2;
+const API_MIN_INTERVAL_MS=450;
+
+class ApiSemaphore{
+  constructor(maxConcurrent, minIntervalMs){
+    this.maxConcurrent=maxConcurrent;
+    this.minIntervalMs=minIntervalMs;
+    this.inFlight=0;
+    this.waiters=[];
+    this.lastReleaseAt=0;
+  }
+  acquire(){
+    return new Promise(resolve=>{
+      const grant=()=>{
+        this.inFlight++;
+        const now=Date.now();
+        const waitMs=Math.max(0, this.minIntervalMs - (now - this.lastReleaseAt));
+        if(waitMs>0){
+          setTimeout(()=>resolve(()=>this.release()), waitMs);
+        }else{
+          resolve(()=>this.release());
+        }
+      };
+      if(this.inFlight < this.maxConcurrent){
+        grant();
+      }else{
+        this.waiters.push(grant);
+      }
+    });
+  }
+  release(){
+    this.lastReleaseAt=Date.now();
+    this.inFlight=Math.max(0, this.inFlight-1);
+    const next=this.waiters.shift();
+    if(next){
+      // 다음 대기자에게 슬롯을 원자적으로 넘김
+      this.inFlight++;
+      const waitMs=Math.max(0, this.minIntervalMs - (Date.now() - this.lastReleaseAt));
+      if(waitMs>0){
+        setTimeout(()=>next(), waitMs);
+      }else{
+        next();
+      }
+    }
+  }
+}
+
+const apiSemaphore=new ApiSemaphore(API_MAX_CONCURRENT, API_MIN_INTERVAL_MS);
+
+function sleep(ms){return new Promise(res=>setTimeout(res,ms))}
+
+async function fetchWithTimeout(url, options={}, timeoutMs=25000){
+  const controller=typeof AbortController!=="undefined"?new AbortController():null;
+  const timerId=controller?setTimeout(()=>controller.abort(), timeoutMs):0;
+  try{
+    return await fetch(url, controller?{...options, signal:controller.signal}:options);
+  }catch(e){
+    if(e && e.name==="AbortError"){
+      throw new Error(`요청 시간 초과(${Math.round(timeoutMs/1000)}초)`);
+    }
+    throw e;
+  }finally{
+    if(timerId) clearTimeout(timerId);
+  }
+}
+
+function parseRetryAfterMs(headers){
+  const ra=headers && headers.get ? headers.get("Retry-After") : null;
+  if(!ra) return 0;
+  const sec=Number(ra);
+  if(!Number.isNaN(sec) && sec>0) return Math.min(30000, Math.round(sec*1000));
+  const dt=Date.parse(ra);
+  if(!Number.isNaN(dt)) return Math.max(0, Math.min(30000, dt-Date.now()));
+  return 0;
+}
+
+function formatApiError(status, detail="", attempts=1){
+  const retryNote=attempts>1?` (${attempts}회 시도 후 실패)`: "";
+  if(status===429) return `요청 한도 초과(HTTP 429)${retryNote} · 잠시 후 해당 문항만 재채점해 주세요.`;
+  if(status===400) return `요청 형식 오류(HTTP 400) · 입력값 또는 API 키를 확인해 주세요.`;
+  if(status===401||status===403) return `인증 오류(HTTP ${status}) · Gemini API 키를 확인해 주세요.`;
+  if(status>=500) return `Gemini 서버 일시 오류(HTTP ${status})${retryNote} · 잠시 후 개별 재채점을 눌러 주세요.`;
+  return (detail || "API 호출 오류") + retryNote;
+}
+
+async function fetchGeminiWithRetry(url, body, timeoutMs=25000){
+  const maxRetries=3; // 최초 1회 + 최대 3회 재시도 = 총 4회 시도
+  let attempt=0;
+  while(true){
+    attempt++;
+    let res;
+    const releaseSlot=await apiSemaphore.acquire();
+    try{
+      res=await fetchWithTimeout(url,{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body)
+      }, timeoutMs);
+    }catch(netErr){
+      releaseSlot();
+      const msg=(netErr&&netErr.message)||"네트워크 오류";
+      if(attempt > maxRetries){
+        throw new Error(`${msg}${attempt>1?` (${attempt}회 시도 후 실패)`:""} · 잠시 후 개별 재채점을 눌러 주세요.`);
+      }
+      const backoffMs=(1000 * Math.pow(2, attempt - 1)) + Math.floor(Math.random()*200);
+      await sleep(backoffMs);
+      continue;
+    }
+    releaseSlot();
+
+    if(res.ok) return {res, attempts:attempt};
+    const isRetryable=res.status===429 || res.status>=500;
+    if(!isRetryable || attempt > maxRetries){
+      let detail="";
+      try{const ej=await res.json();detail=ej?.error?.message||""}catch(e){}
+      throw new Error(formatApiError(res.status, detail, attempt));
+    }
+    const raMs=parseRetryAfterMs(res.headers);
+    const backoffMs=raMs>0 ? raMs : (1000 * Math.pow(2, attempt - 1)) + Math.floor(Math.random()*200);
+    await sleep(backoffMs);
+  }
+}
+
+async function askAI(prompt, jsonMode=true, tempOverride=null){
+  if(!S.key) throw new Error("Gemini API 키가 설정되지 않았습니다. 홈 화면에서 키를 입력해 주세요.");
   const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.key)}`;
+  const temp=tempOverride!==null?tempOverride:(jsonMode?(S.strict?0.15:0.35):0.45);
   const body={
     contents:[{parts:[{text:prompt}]}],
-    generationConfig:jsonMode?{responseMimeType:"application/json",temperature:S.strict?0.25:0.4}:{temperature:0.5}
+    generationConfig:jsonMode?{responseMimeType:"application/json",temperature:temp}:{temperature:temp}
   };
-  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(!res.ok) throw new Error("API_ERR_"+res.status);
-  const data=await res.json();
+  let out;
+  try{
+    out=await fetchGeminiWithRetry(url, body, 25000);
+  }catch(e){
+    if(e instanceof TypeError) throw new Error("네트워크 연결 실패 · 인터넷 상태를 확인한 뒤 개별 재채점을 눌러 주세요.");
+    throw e;
+  }
+  const data=await out.res.json();
   const txt=data?.candidates?.[0]?.content?.parts?.[0]?.text||"";
+  if(!txt.trim()) throw new Error("빈 응답이 반환되었습니다. 개별 재채점으로 다시 시도해 주세요.");
   if(!jsonMode) return txt;
-  return JSON.parse(txt.replace(/^```json\s*|```\s*$/g,"").trim());
+  const clean=txt.replace(/^```json\s*|```\s*$/g,"").trim();
+  try{
+    return JSON.parse(clean);
+  }catch(e){
+    const m=clean.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+    if(m){
+      try{return JSON.parse(m[0])}catch(e2){}
+    }
+    throw new Error("AI 응답 JSON 파싱 실패 · 개별 재채점으로 다시 시도해 주세요.");
+  }
 }
 
 function blobToBase64(blob){
   return new Promise((res,rej)=>{
     const r=new FileReader();
     r.onload=()=>res(String(r.result).split(",")[1]||"");
-    r.onerror=rej;
+    r.onerror=()=>rej(new Error("오디오 파일 읽기 실패"));
     r.readAsDataURL(blob);
   });
 }
 
 async function transcribeBlob(blob){
-  if(!S.key||!blob||blob.size<500) return "";
+  if(!S.key||!blob||blob.size<500) return {text:"",error:""};
   try{
     const b64=await blobToBase64(blob);
     const mime=(blob.type||"audio/webm").split(";")[0];
@@ -559,72 +1144,232 @@ async function transcribeBlob(blob){
       ]}],
       generationConfig:{temperature:0.1}
     };
-    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    if(!res.ok) return "";
-    const data=await res.json();
-    return (data?.candidates?.[0]?.content?.parts?.[0]?.text||"").trim();
+    const out=await fetchGeminiWithRetry(url, body, 35000);
+    const data=await out.res.json();
+    const text=(data?.candidates?.[0]?.content?.parts?.[0]?.text||"").trim();
+    return {text,error:text?"":"녹음된 음성에서 영어 발화가 감지되지 않았습니다."};
   }catch(e){
-    return "";
+    return {text:"",error:e.message||"오디오 음성 인식 중 오류가 발생했습니다."};
   }
 }
 
+/* Sentence-level Alignment & Meaning-Preserving Diffs */
+function splitSentences(txt){
+  const clean=String(txt||"").replace(/\s+/g," ").trim();
+  if(!clean) return [];
+  const parts=clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[clean];
+  return parts.map(s=>s.trim()).filter(Boolean);
+}
+
+function buildSentenceDiffs(origTx, g){
+  const origSents=splitSentences(origTx);
+  if(!origSents.length) return [];
+  const fixes=[...(g&&Array.isArray(g.grammar)?g.grammar:[]),...(g&&Array.isArray(g.natural)?g.natural:[])];
+  const aiDiffs=g&&Array.isArray(g.sentenceDiffs)?g.sentenceDiffs:[];
+
+  return origSents.map(sent=>{
+    const matchedAi=aiDiffs.find(d=>d&&typeof d.orig==="string"&&d.orig.trim()&&sent.toLowerCase().includes(d.orig.trim().toLowerCase().slice(0,22)));
+    if(matchedAi && typeof matchedAi.fix==="string" && matchedAi.fix.trim()){
+      const changed=sent.trim()!==matchedAi.fix.trim();
+      return {
+        orig:sent,
+        fix:matchedAi.fix.trim(),
+        changed,
+        why:String(matchedAi.why||(changed?"원문 의미를 유지하며 문법·표현 자연스러움 보완":"원문 그대로 자연스러움"))
+      };
+    }
+    let revised=sent;
+    const reasons=[];
+    fixes.forEach(fx=>{
+      if(fx&&typeof fx.orig==="string"&&fx.orig&&typeof fx.fix==="string"&&fx.fix&&revised.includes(fx.orig)){
+        revised=revised.replace(fx.orig,fx.fix);
+        if(fx.why) reasons.push(String(fx.why));
+      }
+    });
+    const changed=revised!==sent;
+    return {
+      orig:sent,
+      fix:revised,
+      changed,
+      why:changed?(reasons.join(" / ")||"원문 의미를 보존한 부분 교정"):"원문 유지 (교정 불필요)"
+    };
+  });
+}
+
+/* P0 (3): Strict AI Response Validation & Normalization */
+function isNonEmptyStr(v){return typeof v==="string" && v.trim().length>0}
+
 function normFb(g){
-  if(!g||typeof g!=="object") return null;
-  const st=g.struct&&typeof g.struct==="object"?g.struct:{};
+  if(!g || typeof g!=="object" || Array.isArray(g)) return null;
+  if(!isNonEmptyStr(g.est) || !LV.includes(g.est.trim())) return null;
+
+  const globalTasks=isNonEmptyStr(g.globalTasks)?g.globalTasks.trim():(isNonEmptyStr(g.taskCompletion)?g.taskCompletion.trim():"");
+  const contextContent=isNonEmptyStr(g.contextContent)?g.contextContent.trim():"";
+  const accuracyNote=isNonEmptyStr(g.accuracyNote)?g.accuracyNote.trim():(isNonEmptyStr(g.deliveryNote)?g.deliveryNote.trim():(isNonEmptyStr(g.fluency)?g.fluency.trim():""));
+  const textType=isNonEmptyStr(g.textType)?g.textType.trim():(isNonEmptyStr(g.contentFlow)?g.contentFlow.trim():(isNonEmptyStr(g.structure)?g.structure.trim():""));
+
+  // 빈 객체나 핵심 진단 필드 누락 시 불완전 응답으로 간주
+  const validDimCount=[globalTasks,contextContent,accuracyNote,textType].filter(Boolean).length;
+  if(validDimCount < 2) return null;
+
+  const st=g.struct;
+  if(!st || typeof st!=="object" || Array.isArray(st)) return null;
+  const boolKeys=["conclusion","reason","experience","closing"];
+  if(!boolKeys.every(k=>typeof st[k]==="boolean")) return null;
+
+  if(g.grammar!==undefined && !Array.isArray(g.grammar)) return null;
+  if(g.natural!==undefined && !Array.isArray(g.natural)) return null;
+  if(g.sentenceDiffs!==undefined && !Array.isArray(g.sentenceDiffs)) return null;
+  if(g.phrases!==undefined && !Array.isArray(g.phrases)) return null;
+
+  const cleanGrammar=(g.grammar||[]).filter(x=>x&&typeof x==="object"&&isNonEmptyStr(x.orig)&&isNonEmptyStr(x.fix)).map(x=>({
+    orig:String(x.orig),
+    cat:CATKR[x.cat]?x.cat:"other",
+    why:isNonEmptyStr(x.why)?String(x.why):"문법 교정",
+    fix:String(x.fix)
+  }));
+  const cleanNatural=(g.natural||[]).filter(x=>x&&typeof x==="object"&&isNonEmptyStr(x.orig)&&isNonEmptyStr(x.fix)).map(x=>({
+    orig:String(x.orig),
+    why:isNonEmptyStr(x.why)?String(x.why):"자연스러운 표현",
+    fix:String(x.fix)
+  }));
+  const cleanDiffs=(g.sentenceDiffs||[]).filter(d=>d&&typeof d==="object"&&isNonEmptyStr(d.orig)&&isNonEmptyStr(d.fix)).map(d=>({
+    orig:String(d.orig),
+    fix:String(d.fix),
+    why:isNonEmptyStr(d.why)?String(d.why):"원문 의미 유지 교정"
+  }));
+  const cleanPhrases=(g.phrases||[]).filter(p=>isNonEmptyStr(p)).map(p=>String(p).trim());
+
+  let cleanAsset=null;
+  if(g.reusableAsset && typeof g.reusableAsset==="object" && !Array.isArray(g.reusableAsset)){
+    if(typeof g.reusableAsset.eligible!=="boolean") return null;
+    cleanAsset={
+      eligible:g.reusableAsset.eligible,
+      title:isNonEmptyStr(g.reusableAsset.title)?String(g.reusableAsset.title).trim():"",
+      reusableTopics:isNonEmptyStr(g.reusableAsset.reusableTopics)?String(g.reusableAsset.reusableTopics).trim():"",
+      reason:isNonEmptyStr(g.reusableAsset.reason)?String(g.reusableAsset.reason).trim():""
+    };
+  }
+
   return {
-    grammar:Array.isArray(g.grammar)?g.grammar:[],
-    natural:Array.isArray(g.natural)?g.natural:[],
-    fluency:String(g.fluency||""),
-    structure:String(g.structure||""),
-    fit:String(g.fit||""),
-    phrases:Array.isArray(g.phrases)?g.phrases.map(String):[],
+    globalTasks,
+    contextContent,
+    accuracyNote,
+    textType,
+    unrehearsedControl:isNonEmptyStr(g.unrehearsedControl)?String(g.unrehearsedControl).trim():"",
+    taskCompletion:globalTasks,
+    contentFlow:textType,
+    deliveryNote:accuracyNote,
+    fluency:accuracyNote,
+    structure:textType,
+    grammar:cleanGrammar,
+    natural:cleanNatural,
+    sentenceDiffs:cleanDiffs,
+    reusableAsset:cleanAsset,
+    fit:isNonEmptyStr(g.fit)?String(g.fit).trim():"",
+    phrases:cleanPhrases,
     struct:{
-      conclusion:!!st.conclusion,reason:!!st.reason,experience:!!st.experience,closing:!!st.closing,
-      note:String(st.note||"")
+      conclusion:st.conclusion,
+      reason:st.reason,
+      experience:st.experience,
+      closing:st.closing,
+      note:isNonEmptyStr(st.note)?String(st.note).trim():""
     },
-    est:LV.includes(g.est)?g.est:"-"
+    est:g.est.trim()
   };
 }
 
-/* Master Script Helper */
+function normOverallEval(ev){
+  if(!ev || typeof ev!=="object" || Array.isArray(ev)) return null;
+  if(!isNonEmptyStr(ev.est) || !LV.includes(ev.est.trim())) return null;
+  if(!isNonEmptyStr(ev.rationale) && !isNonEmptyStr(ev.unrehearsedCoping) && !isNonEmptyStr(ev.consistency)) return null;
+  if(ev.ihBoosters!==undefined && !Array.isArray(ev.ihBoosters)) return null;
+  if(ev.ihBlockers!==undefined && !Array.isArray(ev.ihBlockers)) return null;
+
+  return {
+    est:ev.est.trim(),
+    confidence:isNonEmptyStr(ev.confidence)?String(ev.confidence).trim():"보수적 판정 · 전사 텍스트 기준(발음·억양·속도·휴지 미반영)",
+    unrehearsedCoping:isNonEmptyStr(ev.unrehearsedCoping)?String(ev.unrehearsedCoping).trim():"",
+    consistency:isNonEmptyStr(ev.consistency)?String(ev.consistency).trim():"",
+    ihBoosters:(ev.ihBoosters||[]).filter(isNonEmptyStr).map(s=>String(s).trim()),
+    ihBlockers:(ev.ihBlockers||[]).filter(isNonEmptyStr).map(s=>String(s).trim()),
+    rationale:isNonEmptyStr(ev.rationale)?String(ev.rationale).trim():""
+  };
+}
+
+/* Reusable Material Classification */
+function evaluateAssetEligibility(it){
+  const tx=String(it.tx||"").trim();
+  const g=it.res;
+  const reasons=[];
+  if(!tx) reasons.push("답변 텍스트 없음");
+  if(!g) reasons.push("AI 채점 결과 없음");
+  const st=g&&g.struct?g.struct:{};
+  const structCnt=[st.conclusion,st.reason,st.experience,st.closing].filter(Boolean).length;
+  const taskOk=!!(g && g.globalTasks && !/누락|미완수|불충분|missing|incomplete/i.test(g.globalTasks));
+  const detailOk=!!(g && g.contextContent && !/단편|피상|부족|vague|lacks detail/i.test(g.contextContent));
+  const reusableFlag=g && g.reusableAsset ? !!g.reusableAsset.eligible : (isIHPlus(g?.est) && structCnt>=2 && taskOk);
+
+  if(!taskOk) reasons.push("질문 요구 충족 미흡");
+  if(!detailOk) reasons.push("구체적 경험·소재 부족");
+  if(structCnt<2) reasons.push("담화 전개 구조 미흡");
+  if(g && !reusableFlag) reasons.push("재활용 가능성·발화 편의성 기준 미충족");
+
+  return {
+    ok:reasons.length===0,
+    structCnt,
+    reusableTopics:g?.reusableAsset?.reusableTopics||topicLabel(it.topic),
+    reasonSummary:reasons.length?reasons.join(" · "):"재활용 가능성·구체성·문장 정확성·과제 충족 확인됨",
+    reasons
+  };
+}
+
 function makePolishedText(tx, g){
-  let out=String(tx||"").trim();
-  if(!g) return out;
-  [...(g.grammar||[]),...(g.natural||[])].forEach(fx=>{
-    if(fx&&fx.orig&&fx.fix&&out.includes(fx.orig)){
-      out=out.replace(fx.orig,fx.fix);
-    }
-  });
-  return out;
+  const diffs=buildSentenceDiffs(tx, g);
+  if(diffs.length) return diffs.map(d=>d.fix).join(" ");
+  return String(tx||"").trim();
 }
 
 function pushMasterItem(it, auto=false){
   const tx=String(it.tx||"").trim();
-  if(!tx) return false;
-  if(S.masters.some(m=>m.q===it.q && m.orig===tx)) return false;
+  if(!tx) return {saved:false,reason:"답변 없음"};
+  const check=evaluateAssetEligibility(it);
+  if(auto && !check.ok){
+    return {saved:false,reason:check.reasons.join(", ")};
+  }
+  if(S.masters.some(m=>m.q===it.q && m.orig===tx)) return {saved:false,reason:"이미 저장됨"};
   const g=it.res;
+  const sentenceDiffs=buildSentenceDiffs(tx,g);
   S.masters.unshift({
     id:Date.now()+"_"+Math.random().toString(36).slice(2,6),
     ts:Date.now(),
     topic:it.topic||"general",
+    reusableTopics:check.reusableTopics,
     t:it.t,
     q:it.q,
     est:g&&LV.includes(g.est)?g.est:"수동저장",
+    verified:check.ok,
+    verifyNote:check.ok?`소재 적합 (${check.reusableTopics})`:`사용자 검토 저장 (${check.reasons.join(" · ")})`,
     orig:tx,
-    polished:makePolishedText(tx,g),
+    polished:sentenceDiffs.length?sentenceDiffs.map(d=>d.fix).join(" "):makePolishedText(tx,g),
+    sentenceDiffs,
     phrases:g&&Array.isArray(g.phrases)?g.phrases:[],
     auto
   });
-  return true;
+  return {saved:true,reason:""};
 }
 
 function sendToMaster(idx){
   const it=S.items[idx];if(!it)return;
-  if(pushMasterItem(it,false)){
+  const check=evaluateAssetEligibility(it);
+  const res=pushMasterItem(it,false);
+  if(res.saved){
     svM();
-    alert("정리본 탭에 저장되었습니다!");
+    alert(check.ok
+      ?"소재 적합 기준을 통과한 답변이 정리본 탭에 저장되었습니다. 정리본에서 내용을 직접 수정할 수 있습니다."
+      :`정리본 탭에 저장되었습니다. (검토 메모: ${check.reasons.join(", ")})`);
   }else{
-    alert("이미 정리본에 저장된 답변입니다.");
+    alert(res.reason||"정리본에 저장할 수 없습니다.");
   }
 }
 
@@ -634,7 +1379,7 @@ function buildLearnerContext(){
   const customQs=[];
   const sampleAns=[];
   S.hist.slice(-5).forEach(h=>{
-    h.items.forEach(x=>{
+    (h.items||[]).forEach(x=>{
       if(x.t===null && x.q) customQs.push(x.q);
       if(x.tx && x.tx.split(/\s+/).length>=12 && sampleAns.length<6) sampleAns.push(x.tx.slice(0,180));
       if(x.res&&Array.isArray(x.res.grammar)){
@@ -649,18 +1394,30 @@ function buildLearnerContext(){
   }
   const weak=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>`${e[0]}(${e[1]}회)`).join(", ");
   let ctx="";
-  if(weak) ctx+=`\n- Test taker's frequent grammar weak points from past exams: ${weak}. Naturally include questions that challenge these areas (e.g., past-tense storytelling if tense is weak).`;
+  if(weak) ctx+=`\n- Test taker's frequent grammar weak points from past exams: ${weak}. Naturally include questions that challenge these areas.`;
   if(customQs.length) ctx+=`\n- Custom practice questions the test taker previously studied (use similar realistic depth, nuance, and follow-up angles without copying verbatim): ${JSON.stringify(customQs.slice(0,10))}`;
   if(sampleAns.length) ctx+=`\n- Snippets of the test taker's actual speaking style/experiences (use to calibrate natural follow-up complexity): ${JSON.stringify(sampleAns)}`;
   return ctx;
 }
 
-/* Strict Grader Toggle Widget */
+/* Exam Mode & Conservative Standard Toggle Widget */
+function examModeToggleBox(renderFnName){
+  const isActual=S.examMode==="actual";
+  return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+    <b>🧭 진행 모드 선택</b>
+    <div class="row" style="margin-top:6px">
+      <button class="chip ${!isActual?"on":""}" onclick="setExamMode('study');${renderFnName}()">📘 학습 모드 (문항별 즉시 피드백·재시도)</button>
+      <button class="chip ${isActual?"on":""}" onclick="setExamMode('actual');${renderFnName}()">🎯 실전 모드 (진행 중 피드백 숨김·종료 후 종합 평가)</button>
+    </div>
+    <div class="mu">${isActual?"실전 모드: 시험 중 피드백을 숨기고 실전처럼 진행한 뒤 종료 후 종합 평가와 문항별 진단을 제공합니다.":"학습 모드: 각 문항 종료 시 1차 피드백과 개별 재채점을 바로 확인할 수 있습니다."}</div>
+  </div>`;
+}
+
 function strictToggleBox(renderFnName){
   return `<div class="row" style="justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
     <div>
-      <b>🔥 실전 칼채점관 모드</b> <span class="tag ${S.strict?"strict":""}">${S.strict?"ON · 엄격 기준":"OFF · 표준 기준"}</span>
-      <div class="mu">${S.strict?"시제·문단 구성·과제 완수 여부를 냉정하게 감점합니다 (IH/AL 통과 난이도 상향)":"일반적인 OPIc 평가관 기준으로 균형 있게 채점합니다"}</div>
+      <b>🔥 보수적 ACTFL 채점 기준</b> <span class="tag ${S.strict?"strict":""}">${S.strict?"ON · 보수적 기준":"OFF · 표준 기준"}</span>
+      <div class="mu">${S.strict?"근거가 부족하면 등급을 높게 산출하지 않고 낯선 질문 대응력·일관성을 엄격히 판정합니다":"ACTFL 4대 영역 기준으로 진단합니다"}</div>
     </div>
     <button class="chip ${S.strict?"r":""}" onclick="togStrict(${renderFnName})">${S.strict?"ON (끄기)":"OFF (켜기)"}</button>
   </div>`;
@@ -673,7 +1430,7 @@ function home(){
   const draftBox=draft&&Array.isArray(draft.qs)&&draft.qs.length>0?`
   <div class="card" style="border-color:var(--ac)">
     <b>진행 중이던 모의시험이 있습니다</b>
-    <div class="mu">${new Date(draft.ts).toLocaleString("ko-KR")} · ${esc(draft.modeLabel||"모의시험")} · Q${(draft.i||0)+1} / ${draft.qs.length} 진행 중</div>
+    <div class="mu">${new Date(draft.ts).toLocaleString("ko-KR")} · ${esc(draft.modeLabel||"모의시험")} · Q${(draft.i||0)+1}/${draft.qs.length} · 경과 ${fmt(draft.elapsedSec||0)} (남은 ${fmt(Math.max(0,2400-(draft.elapsedSec||0)))})</div>
     <div class="row" style="margin-top:8px">
       <button class="b p" onclick="resumeDraft()">이어서 진행</button>
       <button class="b" onclick="clearDraft();home()">삭제</button>
@@ -691,7 +1448,7 @@ function home(){
   <div class="card">
     <details ${S.key?"":"open"}>
       <summary><b>Gemini API 키 설정</b> <span class="mu">${S.key?"(연결됨 ✓)":"(미설정 · AI 문제생성/채점용)"}</span></summary>
-      <div class="mu" style="margin:6px 0">브라우저에만 저장됩니다. Google AI Studio에서 발급받은 키를 입력하세요.</div>
+      <div class="mu" style="margin:6px 0">브라우저에만 저장됩니다. <b>⚠️ API 키가 포함된 화면·파일·URL은 외부에 공유하지 마세요.</b></div>
       <div class="row">
         <input type="password" id="akey" value="${esc(S.key)}" placeholder="AIzaSy...">
         <button class="b p" onclick="svKey($('#akey').value);home()">저장</button>
@@ -700,11 +1457,11 @@ function home(){
     <hr style="border:0;border-top:1px solid var(--bd);margin:8px 0">
     <details ${S.ghToken?"":"open"}>
       <summary><b>백업 불러오기 · 내보내기 · 동기화</b> <span class="mu" id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨 ✓":"파일 저장/공유 가능"))}</span></summary>
-      <div class="mu" style="margin:6px 0">GitHub 토큰(gist 권한만 체크)으로 자동 동기화하거나, 아래 버튼으로 파일 저장·업로드·공유를 할 수 있습니다.</div>
+      <div class="mu" style="margin:6px 0">마지막 로컬 저장: <b>${esc(fmtLastSave())}</b> · GitHub 토큰(gist 권한만 체크)으로 기존 기록을 덮어쓰지 않고 병합 동기화하거나, 백업 JSON을 내보내고 다시 불러올 수 있습니다.</div>
       <div class="row">
         <input type="password" id="ghtok" value="${esc(S.ghToken)}" placeholder="ghp_... (선택)">
         <button class="b p" onclick="svGhToken($('#ghtok').value)">연결</button>
-        ${S.ghToken?`<button class="b" onclick="syncPull(false)">불러오기</button><button class="b" onclick="syncPush(true)">지금 저장</button>`:""}
+        ${S.ghToken?`<button class="b" onclick="enqueueSync('pull',false)">불러오기</button><button class="b" onclick="enqueueSync('push',true)">지금 저장</button>`:""}
       </div>
       <div class="row" style="margin-top:8px">
         <button class="b" onclick="exportBackup()">📥 백업 저장(.json)</button>
@@ -719,24 +1476,25 @@ function home(){
   <div class="card">
     <b>목표 등급</b>
     <div class="row">${LV.map((l,i)=>`<button class="chip ${S.lv===i?"on":""}" onclick="S.lv=${i};home()">${l}</button>`).join("")}</div>
-    <div class="mu">시작 난이도 ${dif()} / 6 · 채점 시 <b>IH 이상</b> 답변은 <b>정리본</b> 탭에 자동 저장</div>
+    <div class="mu">시작 난이도 ${dif()} / 6 · <b>ACTFL 4대 영역 + 낯선 질문 대응력</b> 기반 보수적 평가</div>
     <div style="margin-top:10px"><b>이전 점수 (선택)</b></div>
     <select onchange="S.prev=+this.value;home()"><option value="-1">없음</option>${LV.map((l,i)=>`<option value="${i}" ${S.prev===i?"selected":""}>${l}</option>`).join("")}</select>
+    ${examModeToggleBox("home")}
     ${strictToggleBox("home")}
   </div>
 
   <div class="menu-grid">
     <button class="menu-btn" onclick="testMenu()">
       <b>🎙 시험</b>
-      <span class="mu">집중 3콤보 · 실전 15문항 · 내 스크립트</span>
+      <span class="mu">취약점 훈련 · 집중 3콤보 · 실전 15문항</span>
     </button>
     <button class="menu-btn" onclick="noteMenu('growth')">
       <b>📓 노트</b>
-      <span class="mu">성장 추이 · 이야기 · 표현 · 기록</span>
+      <span class="mu">성장·실전검증 · 이야기 · 표현 · 기록</span>
     </button>
     <button class="menu-btn" onclick="masters()">
       <b>📑 정리본 ${S.masters.length?`(${S.masters.length})`:""}</b>
-      <span class="mu">IH 이상 주제별 완성 스크립트</span>
+      <span class="mu">검증 소재 · 문장별 비교 · 직접 수정</span>
     </button>
     <button class="menu-btn" onclick="finalTab()">
       <b>🏁 최종</b>
@@ -744,20 +1502,49 @@ function home(){
     </button>
   </div>`;
   updateMicTestUI();
+  updateSyncUI();
 }
 
 /* 1. TEST TAB */
 function testMenu(){
   nav("testMenu");
+  const weaks=extractWeaknesses();
+  const topWeak=weaks.find(w=>w.score>0)||weaks[0];
+  const hasDetected=weaks.some(w=>w.score>0);
+  const {recentQuestions}=getRecentUsageSummary();
+
+  const drillCard=`<div class="card" style="border-color:${hasDetected?"var(--ac)":"var(--bd)"}">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <b>🩺 약점 분석 및 맞춤형 훈련 (3문항)</b>
+        <div class="mu">${hasDetected?"과제 충족·문장 연결·시제·낯선 질문 대응 기준으로 추출된 보완 영역입니다.":"아직 뚜렷한 약점 기록이 없어 기본 추천 훈련을 제공합니다."}</div>
+      </div>
+      <span class="tag ${hasDetected?"warn":""}">${hasDetected?"약점 반영":"추천 훈련"}</span>
+    </div>
+    <div class="row" style="margin-top:8px">
+      ${weaks.map(w=>`<button class="chip ${topWeak.key===w.key?"on":""}" onclick="startWeakDrill('${w.key}',false)">${w.label}${w.score>0?` (${w.score})`:""}</button>`).join("")}
+    </div>
+    <div class="mu" style="margin-top:6px"><b>선택 추천 · ${esc(topWeak.label)}:</b> ${esc(topWeak.desc)}</div>
+    ${topWeak.evidence.length?`<ul class="tight mu">${topWeak.evidence.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:""}
+    <div class="row" style="margin-top:8px">
+      <button class="b p" onclick="startWeakDrill('${topWeak.key}',false)">${esc(topWeak.label)} 시작</button>
+      <button class="b" onclick="startWeakDrill('${topWeak.key}',true)">↻ 새 질문으로 재평가</button>
+    </div>
+  </div>`;
+
   const chips=Object.entries(ACTS).map(([g,a])=>`<div class="mu" style="margin-top:6px">${g}</div><div class="row">${a.map(x=>`<button class="chip ${S.picks.includes(x)?"on":""}" onclick="tog('${x}')">${x}</button>`).join("")}</div>`).join("");
   const surveyOpts=`<optgroup label="거주·가족 서베이 (확률형 반영)">${HOME_SURVEY.map(x=>`<option value="${esc(x)}" ${S.fSurvey===x?"selected":""}>${esc(x)} (${toEn(x)})</option>`).join("")}</optgroup><optgroup label="활동 서베이">${ALL_ACTS.map(x=>`<option value="${esc(x)}" ${S.fSurvey===x?"selected":""}>${esc(x)} (${toEn(x)})</option>`).join("")}</optgroup>`;
   const rpOpts=`<optgroup label="거주·가족 서베이">${HOME_SURVEY.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup><optgroup label="활동 서베이">${ALL_ACTS.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup><optgroup label="돌발 상황 주제">${POOL.map(x=>`<option value="${esc(x)}" ${S.fRp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("")}</optgroup>`;
-  const unexpOpts=`<option value="RANDOM" ${S.fUnexp==="RANDOM"?"selected":""}>🎲 랜덤 돌발 주제 (추천)</option>`+POOL.map(x=>`<option value="${esc(x)}" ${S.fUnexp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("");
+  const unexpOpts=`<option value="RANDOM" ${S.fUnexp==="RANDOM"?"selected":""}>🎲 랜덤 돌발 주제 (추천 · 최근 미출제 우선)</option>`+POOL.map(x=>`<option value="${esc(x)}" ${S.fUnexp===x?"selected":""}>${esc(POOL_KR[x]||x)}</option>`).join("");
 
   $("#app").innerHTML=`<h1>시험 · 목표 ${LV[S.lv]} (난이도 ${dif()}/6)</h1>
 
-  <div class="card" style="padding:10px 14px">
-    ${strictToggleBox("testMenu").replace('margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)','margin-top:0')}
+  ${drillCard}
+
+  <div class="card" style="padding:12px 14px">
+    ${examModeToggleBox("testMenu").replace('margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)','margin-top:0')}
+    ${strictToggleBox("testMenu")}
+    <div class="mu" style="margin-top:6px">↻ 중복 방지 활성: 최근 ${recentQuestions.length}개 출제 문항·소재와 겹치지 않도록 새 접근 각도를 우선 배분합니다.</div>
   </div>
 
   <div class="card">
@@ -776,7 +1563,7 @@ function testMenu(){
       <button class="b p" style="white-space:nowrap" onclick="startFocus('rp')">시작</button>
     </div>
 
-    <div class="mu" style="margin-top:8px"><b>3. 돌발 주제 집중</b> (묘사/비교 → 경험 → 사회 이슈 3콤보)</div>
+    <div class="mu" style="margin-top:8px"><b>3. 돌발 주제 집중</b> (낯선 주제 대응력 집중 3콤보)</div>
     <div class="row" style="flex-wrap:nowrap">
       <select onchange="S.fUnexp=this.value">${unexpOpts}</select>
       <button class="b p" style="white-space:nowrap" onclick="startFocus('unexp')">시작</button>
@@ -788,12 +1575,12 @@ function testMenu(){
     <div class="mu">기본 서베이: 일 경험 없음 · 학생 아님(수강 후 5년 이상 지남) · <b>가족과 주택·아파트 거주(집·동네·가족·집안일이 후보 풀에 포함되어 확률적으로 출제)</b></div>
     <div style="margin-top:8px">${chips}</div>
     <div class="row" style="margin-top:10px"><button class="b p" onclick="start()">AI 모의시험 시작 (15문항 · 40분)</button></div>
-    ${S.hist.length||S.customTxt.trim()?`<div class="mu">✓ 누적된 모의고사/직접 입력 기록을 반영해 맞춤형 문제가 출제됩니다.</div>`:""}
+    ${S.hist.length||S.customTxt.trim()?`<div class="mu">✓ 누적된 모의고사/직접 입력 기록과 최근 출제 이력을 반영해 맞춤형 문제가 출제됩니다.</div>`:""}
   </div>
 
   <div class="card">
     <b>내 스크립트(질문 목록)로 모의고사 진행</b>
-    <div class="mu" style="margin:4px 0 8px">연습하고 싶은 영어 질문을 <b>한 줄에 하나씩</b> 입력하세요. (입력한 질문과 답변도 AI 학습 및 분석에 반영됩니다)</div>
+    <div class="mu" style="margin:4px 0 8px">연습하고 싶은 영어 질문을 <b>한 줄에 하나씩</b> 입력하세요. (질문 유형이 불명확한 사용자 입력은 서베이로 임의 단정하지 않고 원문 그대로 평가합니다)</div>
     <textarea id="cq" oninput="svCustom(this.value)" placeholder="예시:\nTell me about your favorite park in your neighborhood.\nWhat do you usually do when you go to the park?\nTell me about a memorable experience you had at a park.">${esc(S.customTxt)}</textarea>
     <div class="row"><button class="b p" onclick="startCustom()">입력한 질문으로 시작</button></div>
   </div>`;
@@ -805,7 +1592,7 @@ function noteMenu(sub){
   if(sub) S.noteTab=sub;
   nav("noteMenu");
   const subTabs=[
-    ["growth","성장 추이"],
+    ["growth","성장·실전검증"],
     ["stories","이야기"],
     ["expr","표현"],
     ["history","기록"]
@@ -819,38 +1606,91 @@ function noteMenu(sub){
 }
 
 function examMetrics(h){
-  const ans=h.items.filter(x=>x.tx&&x.tx.trim());
+  const ans=(h.items||[]).filter(x=>x.tx&&x.tx.trim());
   const words=ans.reduce((s,x)=>s+x.tx.trim().split(/\s+/).length,0);
   const avgWords=ans.length?Math.round(words/ans.length):0;
-  const graded=h.items.filter(x=>x.res&&x.res.struct);
+  const graded=(h.items||[]).filter(x=>x.res&&x.res.struct);
   const structOk=graded.filter(x=>{
     const s=x.res.struct;
     return [s.conclusion,s.reason,s.experience,s.closing].filter(Boolean).length>=3;
   }).length;
   const structPct=graded.length?Math.round(structOk/graded.length*100):0;
-  return {est:overall(h.items),avgWords,structPct};
+  return {est:overallBadgeText(h.overallEval,h.items),avgWords,structPct};
+}
+
+function addOfficialResult(){
+  const actual=$("#off_act").value;
+  const date=$("#off_dt").value||new Date().toISOString().slice(0,10);
+  const note=$("#off_note").value.trim();
+  const fullExams=S.hist.filter(isFullExam);
+  const latestFull=fullExams[fullExams.length-1]||S.hist[S.hist.length-1];
+  const predicted=latestFull?overallBadgeText(latestFull.overallEval,latestFull.items):"미측정";
+  S.official.unshift({
+    id:Date.now()+"_"+Math.random().toString(36).slice(2,5),
+    date,
+    actual,
+    predicted,
+    note
+  });
+  svOff();
+  noteMenu("growth");
+}
+
+function delOfficialResult(idx){
+  S.official.splice(idx,1);
+  svOff();
+  noteMenu("growth");
 }
 
 function renderGrowth(bar){
   const cats={};
-  S.hist.forEach(h=>h.items.forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1)}));
+  S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1)}));
   const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
 
+  const calibrationCard=`<div class="card" style="border-color:var(--ac)">
+    <b>🎯 실전 OPIc 결과 검증 & 예측 기준 보정</b>
+    <div class="mu" style="margin:4px 0 8px">실제 시험 성적을 등록하면 프로그램의 보수적 예측치와 비교해 오차 경향을 추적하고 이후 채점 기준 보정에 반영합니다.</div>
+    <div class="row">
+      <select id="off_act" style="flex:1">${LV.map((l,i)=>`<option value="${l}" ${i===7?"selected":""}>실제 등급: ${l}</option>`).join("")}</select>
+      <input type="date" id="off_dt" value="${new Date().toISOString().slice(0,10)}" style="flex:1">
+    </div>
+    <div class="row">
+      <input id="off_note" placeholder="특이사항 (예: 돌발에서 당황함, 롤플레이 시간 부족 등)">
+      <button class="b p" style="white-space:nowrap" onclick="addOfficialResult()">실전 결과 등록</button>
+    </div>
+    ${S.official.length?S.official.map((o,idx)=>{
+      const aIdx=LV.indexOf(o.actual),pIdx=LV.indexOf(o.predicted);
+      let cmpTag=`<span class="tag">비교 데이터 부족</span>`;
+      if(aIdx>=0&&pIdx>=0){
+        const diff=pIdx-aIdx;
+        cmpTag=diff===0?`<span class="tag ih">예측 정확 일치</span>`:diff>0?`<span class="tag strict">예측 +${diff}단계 과대평가</span>`:`<span class="tag warn">예측 ${diff}단계 보수적</span>`;
+      }
+      return `<div class="fx" style="margin-top:6px">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <span><b>${esc(o.date)}</b> · 실제 <b>${esc(o.actual)}</b> vs 직전 예측 <b>${esc(o.predicted)}</b> ${cmpTag}</span>
+          <button class="chip" onclick="delOfficialResult(${idx})">삭제</button>
+        </div>
+        ${o.note?`<div class="mu">${esc(o.note)}</div>`:""}
+      </div>`;
+    }).join(""):`<div class="mu" style="margin-top:4px">아직 등록된 실제 시험 성적이 없습니다. 실전 검증 데이터가 쌓이기 전까지 예측 등급의 정확도를 보장하지 않으며 보수적으로만 참고하세요.</div>`}
+  </div>`;
+
   if(!S.hist.length){
-    $("#app").innerHTML=`<h1>노트 · 성장 추이</h1>${bar}<div class="card">아직 분석할 시험 기록이 없습니다. 시험을 한 번 이상 완료하면 성장 추이가 표시됩니다.</div>`;
+    $("#app").innerHTML=`<h1>노트 · 성장 & 실전 검증</h1>${bar}${calibrationCard}<div class="card">아직 분석할 모의시험 기록이 없습니다. 시험을 한 번 이상 완료하면 성장 추이가 표시됩니다.</div>`;
     return;
   }
   const ms=S.hist.map(examMetrics);
   const first=ms[0],last=ms[ms.length-1];
-  const trail=ms.map(m=>m.est).filter(e=>e!=="-").join(" → ")||"-";
+  const trail=ms.map(m=>m.est).filter(e=>e!=="판정 보류").join(" → ")||"판정 보류";
   const wordDiff=last.avgWords-first.avgWords;
   const structDiff=last.structPct-first.structPct;
 
-  $("#app").innerHTML=`<h1>노트 · 성장 추이</h1>${bar}
+  $("#app").innerHTML=`<h1>노트 · 성장 & 실전 검증</h1>${bar}
+  ${calibrationCard}
   <div class="card"><b>누적 성장 요약 (${S.hist.length}회)</b>
-    <div class="mu" style="margin-top:4px">추정 등급 흐름: <b>${esc(trail)}</b></div>
+    <div class="mu" style="margin-top:4px">보수적 종합 추정 흐름: <b>${esc(trail)}</b></div>
     <div class="stat">
-      <div><span class="mu">최근 추정 등급</span><b>${esc(last.est)}</b><span class="mu">목표 ${LV[S.hist[S.hist.length-1].lv]}</span></div>
+      <div><span class="mu">최근 종합 추정</span><b>${esc(last.est)}</b><span class="mu">목표 ${LV[S.hist[S.hist.length-1].lv]}</span></div>
       <div><span class="mu">문항당 평균 단어</span><b>${last.avgWords}단어</b><span class="mu">${S.hist.length>1?(wordDiff>=0?"+"+wordDiff:wordDiff)+"단어":""}</span></div>
       <div><span class="mu">두괄식 달성률</span><b>${last.structPct}%</b><span class="mu">${S.hist.length>1?(structDiff>=0?"+"+structDiff:structDiff)+"%p":""}</span></div>
     </div>
@@ -860,21 +1700,21 @@ function renderGrowth(bar){
 
 function renderStories(bar){
   const minedHtml=S.mined.length?`<div class="card" style="border-color:var(--ac)">
-    <b>✨ 내 답변에서 발굴한 공용 에피소드 추천</b>
+    <b>✨ 내 답변에서 발굴한 공용 소재 추천 (수정 후 추가 가능)</b>
     ${S.mined.map((m,idx)=>`<div class="fx" style="margin-top:8px">
-      <b>${esc(m.title)}</b>
-      <div class="mu">활용 가능 주제: ${esc(m.topics)}</div>
+      <input id="mine_t_${idx}" value="${esc(m.title)}" placeholder="소재 제목">
+      <input id="mine_tp_${idx}" value="${esc(m.topics)}" style="margin-top:6px" placeholder="활용 가능 주제">
+      <textarea id="mine_s_${idx}" style="margin-top:6px">${esc(m.story)}</textarea>
       <div class="mu">키워드: ${esc(m.keywords)}</div>
-      <p style="margin:6px 0">${esc(m.story)}</p>
-      <button class="b p" onclick="saveMined(${idx})">공용 이야기에 추가</button>
+      <div class="row" style="margin-top:6px"><button class="b p" onclick="saveMined(${idx})">수정 내용으로 공용 이야기에 추가</button></div>
     </div>`).join("")}
   </div>`:"";
 
   $("#app").innerHTML=`<h1>노트 · 공용 이야기</h1>${bar}
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <div><b>내 시험 답변에서 만능 에피소드 찾기</b><div class="mu">누적된 답변들을 AI가 분석해 돌려 쓰기 좋은 경험담을 정리해 줍니다.</div></div>
-      <button class="b" id="minebtn" onclick="mineStories()">✨ 에피소드 추출</button>
+      <div><b>내 시험 답변에서 재활용 소재 찾기</b><div class="mu">구체성과 재활용 가능성이 높은 경험을 뽑아 직접 확인·수정한 뒤 저장합니다.</div></div>
+      <button class="b" id="minebtn" onclick="mineStories()">✨ 소재 추출</button>
     </div>
   </div>
   ${minedHtml}
@@ -884,7 +1724,7 @@ function renderStories(bar){
 
 function renderExpr(bar){
   const ph=[];
-  S.hist.forEach(h=>h.items.forEach(x=>{if(x.res&&Array.isArray(x.res.phrases))x.res.phrases.forEach(p=>ph.push(p))}));
+  S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(x.res&&Array.isArray(x.res.phrases))x.res.phrases.forEach(p=>ph.push(p))}));
   $("#app").innerHTML=`<h1>노트 · 표현</h1>${bar}
   <div class="card"><input id="ee" placeholder="표현 (예: as far as I am concerned)"><input id="em" style="margin-top:6px" placeholder="뜻·쓰임·예문 (선택)"><div class="row"><button class="b p" onclick="addEx($('#ee').value,$('#em').value)">추가</button></div></div>
   ${S.ex.map((x,i)=>`<div class="card"><b>${esc(x.e)}</b><div class="mu">${esc(x.m)}</div><div class="row"><button class="chip" onclick="S.ex.splice(${i},1);svE();noteMenu('expr')">삭제</button></div></div>`).join("")||'<div class="card mu">직접 저장한 표현이 아직 없습니다.</div>'}
@@ -896,16 +1736,16 @@ function renderHistory(bar){
   const focusCnt=S.hist.length-fullCnt;
   $("#app").innerHTML=`<h1>노트 · 시험 기록</h1>${bar}
   <div class="row" style="justify-content:space-between;margin-bottom:8px">
-    <span class="mu">보관 현황: <b>전체 모의고사 ${fullCnt}/30</b> · <b>항목별/스크립트 ${focusCnt}/50</b></span>
+    <span class="mu">보관 현황: <b>전체 모의고사 ${fullCnt}/60</b> · <b>항목별/훈련 ${focusCnt}/80</b></span>
     ${S.hist.length?`<button class="chip" onclick="exportAllDoc()">📄 전체 자료(.doc)</button>`:""}
   </div>
   ${S.hist.length?S.hist.slice().reverse().map((h,k)=>{
     const m=examMetrics(h);
-    const fTag=isFullExam(h)?`<span class="tag">모의고사</span>`:`<span class="tag">항목별</span>`;
-    return `<div class="card"><b>${new Date(h.ts).toLocaleString("ko-KR")}</b> ${fTag}<span class="tag">${esc(h.modeLabel||"전체 모의고사")}</span> ${h.strict?`<span class="tag strict">칼채점</span>`:""}<span class="tag">목표 ${LV[h.lv]}</span><span class="tag">참고 ${m.est}</span><span class="tag">평균 ${m.avgWords}단어</span><span class="tag">두괄식 ${m.structPct}%</span><div class="row"><button class="b" onclick="openH(${S.hist.length-1-k})">리포트 다시 보기</button><button class="b" onclick="delH(${S.hist.length-1-k})">삭제</button></div></div>`;
+    const fTag=isFullExam(h)?`<span class="tag">모의고사</span>`:`<span class="tag">항목별·훈련</span>`;
+    return `<div class="card"><b>${new Date(h.ts).toLocaleString("ko-KR")}</b> ${fTag}<span class="tag">${esc(h.modeLabel||"전체 모의고사")}</span> ${h.strict?`<span class="tag strict">보수적기준</span>`:""}<span class="tag">목표 ${LV[h.lv]}</span><span class="tag">종합 ${m.est}</span><span class="tag">평균 ${m.avgWords}단어</span><span class="tag">두괄식 ${m.structPct}%</span><div class="row"><button class="b" onclick="openH(${S.hist.length-1-k})">리포트 다시 보기</button><button class="b" onclick="delH(${S.hist.length-1-k})">삭제</button></div></div>`;
   }).join(""):'<div class="card">아직 저장된 시험 기록이 없습니다.</div>'}`;
 }
-function openH(i){const h=S.hist[i];S.lv=h.lv;S.modeLabel=h.modeLabel||"모의시험";S.examKind=isFullExam(h)?"full":"focus";S.items=h.items;report("",!!h.strict)}
+function openH(i){const h=S.hist[i];S.lv=h.lv;S.modeLabel=h.modeLabel||"모의시험";S.examKind=isFullExam(h)?"full":"focus";S.drillKey=h.drillKey||"";S.usedFallback=false;S.fallbackReason="";S.items=(h.items||[]).map(x=>({...x}));S.overallEval=h.overallEval?normOverallEval(h.overallEval):null;report("",!!h.strict)}
 function delH(i){S.hist.splice(i,1);store();noteMenu("history")}
 
 /* 3. MASTERS TAB */
@@ -917,8 +1757,8 @@ function masters(){
 
   const list=S.mFilter==="ALL"?S.masters:S.masters.filter(m=>(m.topic||"general")===S.mFilter);
 
-  $("#app").innerHTML=`<h1>정리본 · 주제별 완성 스크립트</h1>
-  <div class="mu" style="margin-bottom:8px">AI 채점에서 <b>IH 등급 이상</b>으로 인정받은 완성 스크립트가 주제별로 모입니다. (리포트에서 수동으로 보낸 답변도 함께 관리됩니다)</div>
+  $("#app").innerHTML=`<h1>정리본 · 소재 스크립트 & 문장별 비교</h1>
+  <div class="mu" style="margin-bottom:8px">재활용 가능성·구체성·과제 충족·문장 정확성을 검토한 소재와 원문 의미를 유지한 문장별 교정본을 확인하고 직접 수정할 수 있습니다.</div>
   ${S.masters.length?`<div class="row no-print" style="margin-bottom:8px">
     <button class="b" onclick="exportMastersDoc()">📄 Word(.doc) 저장</button>
     <button class="b" onclick="window.print()">🖨 PDF 저장</button>
@@ -926,24 +1766,46 @@ function masters(){
   </div><div class="row no-print" style="margin-bottom:10px">${filterChips}</div>`:""}
   ${list.length?list.map(m=>{
     const realIdx=S.masters.indexOf(m);
-    const hasDiff=m.polished && m.polished!==m.orig;
-    return `<div class="card" style="border-color:var(--ok)">
+    const diffs=Array.isArray(m.sentenceDiffs)&&m.sentenceDiffs.length?m.sentenceDiffs:buildSentenceDiffs(m.orig,null);
+    return `<div class="card" style="border-color:${m.verified!==false?"var(--ok)":"var(--wn)"}">
       <div class="row" style="justify-content:space-between">
-        <div><span class="tag ih">${esc(m.est)}</span><span class="tag">${esc(topicLabel(m.topic))}</span><span class="tag">${tyTag(m.t)}</span></div>
+        <div>
+          <span class="tag ih">${esc(m.est)}</span>
+          <span class="tag ${m.verified!==false?"ih":"warn"}">${esc(m.verifyNote||"검토됨")}</span>
+          <span class="tag">${esc(topicLabel(m.topic))}</span>
+          <span class="tag">${tyTag(m.t)}</span>
+        </div>
         <span class="mu">${new Date(m.ts).toLocaleDateString("ko-KR")}</span>
       </div>
       <div class="mu" style="margin-top:6px"><b>Q.</b> ${esc(m.q)}</div>
-      <div style="margin-top:8px"><b>${hasDiff?"교정 반영 완성본":"내 완성 스크립트"}</b></div>
-      <p style="background:var(--bg);padding:10px;border-radius:10px;margin:6px 0">${esc(m.polished||m.orig)}</p>
-      ${hasDiff?`<details><summary>원본 발화 보기</summary><p class="mu">${esc(m.orig)}</p></details>`:""}
+      ${m.reusableTopics?`<div class="mu">활용 가능 주제: <b>${esc(m.reusableTopics)}</b></div>`:""}
+      <div style="margin-top:8px"><b>교정 완성본 (직접 수정 가능)</b></div>
+      <textarea id="m_edit_${realIdx}" style="margin:6px 0">${esc(m.polished||m.orig)}</textarea>
+      ${diffs.length?`<details><summary>문장 단위 원문·교정 비교 (${diffs.filter(d=>d.changed).length}/${diffs.length}문장 수정)</summary>
+        ${diffs.map((d,si)=>`<div class="sdiff">
+          <div class="mu">문장 ${si+1} · ${d.changed?'<b style="color:var(--ok)">부분 교정됨</b>':'원문 유지'} (${esc(d.why)})</div>
+          ${d.changed?`<div class="o">원문: ${esc(d.orig)}</div><div class="n">교정: ${esc(d.fix)}</div>`:`<div>${esc(d.orig)}</div>`}
+        </div>`).join("")}
+      </details>`:""}
       ${m.phrases&&m.phrases.length?`<div class="mu">핵심 표현: ${m.phrases.map(esc).join(" / ")}</div>`:""}
       <div class="row no-print" style="margin-top:8px">
+        <button class="b p" onclick="saveMasterEdit(${realIdx})">수정 저장</button>
         <button class="b" onclick="speakText(${realIdx})">🔊 들어보기</button>
         <button class="b" onclick="copyMaster(${realIdx})">복사</button>
         <button class="b" onclick="delMaster(${realIdx})">삭제</button>
       </div>
     </div>`;
-  }).join(""):'<div class="card">아직 저장된 완성 스크립트가 없습니다.<br><span class="mu">모의고사나 항목별 집중 테스트에서 <b>IH 등급 이상</b>을 받으면 이곳에 자동으로 쌓입니다.</span></div>'}`;
+  }).join(""):'<div class="card">아직 저장된 소재 스크립트가 없습니다.<br><span class="mu">재활용 가능성·구체성·과제 충족 기준을 통과한 답변이나 리포트에서 직접 보낸 스크립트가 이곳에 저장됩니다.</span></div>'}`;
+}
+
+function saveMasterEdit(idx){
+  const m=S.masters[idx];if(!m)return;
+  const el=$("#m_edit_"+idx);
+  if(!el)return;
+  m.polished=el.value.trim();
+  m.verifyNote="사용자 수정 반영됨";
+  svM();
+  alert("수정된 스크립트가 저장되었습니다.");
 }
 
 function speakText(idx){
@@ -966,124 +1828,237 @@ function finalTab(){
 
 /* questions & exam flow */
 function mkPlan(){
-  const homePool=HOME_SURVEY.map(toEn);
-  const actPool=[...S.picks].map(toEn);
-  if(!actPool.length) actPool.push("listening to music");
-  const candidatePool=[...new Set([...homePool,...actPool])].sort(()=>Math.random()-.5);
+  const {topicCounts,usedAngles}=getRecentUsageSummary();
+  const usedSet=new Set(usedAngles);
+  const homePool=rankByFreshness(HOME_SURVEY.map(toEn), topicCounts);
+  const actPool=rankByFreshness((S.picks.length?S.picks:["listening to music"]).map(toEn), topicCounts);
+  const candidatePool=[...new Set([...homePool,...actPool])];
   const k=i=>candidatePool[i%candidatePool.length];
-  const U=r(POOL),V=r(POOL.filter(x=>x!==U));
-  const X=candidatePool.length>=3?k(2):r(POOL.filter(x=>x!==U&&x!==V));
+  const freshPool=rankByFreshness(POOL, topicCounts);
+  const U=freshPool[0]||r(POOL);
+  const V=freshPool[1]||r(POOL.filter(x=>x!==U));
+  const X=candidatePool.length>=3?k(2):(freshPool[2]||r(POOL.filter(x=>x!==U&&x!==V)));
   return [
-    [1,0,"self-introduction",true],
-    [2,1,k(0),true],[3,2,k(0),true],[4,3,k(0),true],
-    [5,1,k(1),true],[6,3,k(1),true],[7,4,k(1),true],
-    [8,1,V,false],[9,3,V,false],[10,4,V,false],
-    [11,r([5,6]),X,true],[12,7,X,true],[13,8,X,true],
-    [14,9,U,false],[15,10,U,false]
-  ].map(a=>({n:a[0],t:a[1],topic:a[2],isSurvey:a[3]}));
+    [1,0,"self-introduction",true,"atmosphere_spot"],
+    [2,1,k(0),true,"atmosphere_spot"],[3,2,k(0),true,"routine_steps"],[4,3,k(0),true,"first_vs_recent"],
+    [5,1,k(1),true,"routine_steps"],[6,3,k(1),true,"first_vs_recent"],[7,4,k(1),true,"memorable_turning_point"],
+    [8,1,V,false,"atmosphere_spot"],[9,3,V,false,"first_vs_recent"],[10,4,V,false,"memorable_turning_point"],
+    [11,r([5,6]),X,true,"ask_questions_3_4"],[12,7,X,true,"problem_and_alternatives"],[13,8,X,true,"past_problem_solved"],
+    [14,9,U,false,"past_vs_now_contrast"],[15,10,U,false,"trend_and_opinion"]
+  ].map(a=>({n:a[0],t:a[1],topic:a[2],isSurvey:a[3],angle:pickFreshAngle([a[4]],usedAngles,usedSet)}));
 }
 
-const fbq=(t,c,isSurvey=true)=>[
-  `Please introduce yourself.`,
-  isSurvey
-    ?`In your survey, you indicated that you ${c.startsWith("living")||c.startsWith("family")||c.startsWith("household")?"live with your family in a house or apartment and deal with "+c:"enjoy "+c}. Tell me about it. What is it like and what do you like about it?`
-    :`Let's talk about ${c}. Tell me about it. What is it like and what do you think about it?`,
+const fbq=(t,c,isSurvey=true,angle="")=>[
+  `Please introduce yourself and share a brief snapshot of your everyday life.`,
+  angle==="routine_steps"
+    ?`When it comes to ${c}, what is your usual routine and how do you prepare for it?`
+    :isSurvey
+      ?`In your survey, you mentioned ${c}. Tell me about what it is like and what makes it stand out to you.`
+      :`Let's talk about ${c}. Tell me about its key features and what you notice most about it.`,
   `What do you usually do when it comes to ${c}? Walk me through it step by step.`,
-  `Tell me about the first time or the most recent time you experienced ${c}.`,
+  angle==="memorable_turning_point"
+    ?`Tell me about a time with ${c} when something unexpected happened and changed how you saw it.`
+    :`Tell me about the first time or the most recent time you experienced ${c}.`,
   `Tell me about a memorable experience related to ${c}. What happened?`,
-  `I would like you to ask me three or four questions about ${c}.`,
-  `Please call a service about ${c} and ask for the information you need.`,
-  `You have a problem related to ${c}. Explain it and suggest two or three alternatives.`,
-  `Tell me about a similar problem you actually had and how you solved it.`,
+  `I would like you to ask me three or four specific questions about ${c}.`,
+  `Please call a service about ${c} and ask for the key details and rules you need.`,
+  `You have a problem related to ${c}. Explain the situation and suggest two or three alternatives.`,
+  `Tell me about a similar problem you actually had with ${c} and how you solved it.`,
   `How has ${c} changed from the past to now? Give specific examples.`,
   `What are some issues people talk about regarding ${c}? Explain with examples and your own opinion.`
 ][t];
 
-function initSession(qs, label="전체 모의고사", kind="full"){
-  S.modeLabel=label;S.examKind=kind;
-  S.qs=qs;S.i=0;S.ans=[];S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx="";S.interim="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
+function validateGeneratedQuestions(rawList, plan){
+  if(!Array.isArray(rawList) || rawList.length < plan.length) return null;
+  const mapped=[];
+  for(let i=0;i<plan.length;i++){
+    const p=plan[i];
+    const found=rawList.find(x=>x && typeof x==="object" && Number(x.n)===Number(p.n)) || rawList[i];
+    if(!found || typeof found!=="object") return null;
+    const qText=typeof found.q==="string"?found.q.trim():"";
+    if(!qText || qText.length < 6) return null;
+    mapped.push({...p, n:p.n, q:qText});
+  }
+  return mapped;
+}
+
+function initSession(qs, label="전체 모의고사", kind="full", drillKey="", usedFallback=false, fallbackReason=""){
+  S.modeLabel=label;S.examKind=kind;S.drillKey=drillKey||"";
+  S.usedFallback=!!usedFallback;S.fallbackReason=fallbackReason||"";
+  S.qs=qs;S.i=0;S.ans=[];S.items=[];S.fb=[];S.fbTx=[];S.fbStatus=[];S.overallEval=null;
+  S.gradingInFlight=new Set();S.isGrading=false;
+  S.t0=Date.now();S.ph=0;S.sec=0;S.tx="";S.interim="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
   saveDraft();exam();speak();
 }
 
-async function generateFromPlan(plan, mode, label){
+/* P1 (8): AI Question Generation with Validation & Clear Fallback Indication */
+async function generateFromPlan(plan, mode, label, drillKey=""){
   releaseAudio();clearDraft();
-  $("#app").innerHTML='<div class="card">이전 학습 기록과 서베이 배경을 반영해 문제를 만드는 중입니다…</div>';
+  $("#app").innerHTML='<div class="card">최근 출제 이력과 약점 분석을 반영해 새 각도의 문제를 만드는 중입니다…</div>';
   let qs=null;
-  if(S.key){
+  let usedFallback=false;
+  let fallbackReason="";
+
+  if(!S.key){
+    usedFallback=true;
+    fallbackReason="Gemini API 키 미설정으로 기본 대체 질문 세트를 사용했습니다.";
+  }else{
     try{
       const learnerCtx=buildLearnerContext();
+      const {recentQuestions,usedAngles}=getRecentUsageSummary();
       const bgInfo=`Test taker's background survey: No work experience, not a student (took classes over 5 years ago), lives with family in a house or apartment (housing, neighborhood, family members, and household chores are in the background survey candidate pool, while household chores may also appear as an unexpected topic).`;
       let extraRule="";
-      if(mode==="rp"){
+      if(mode.startsWith("drill_")){
+        if(mode==="drill_tense") extraRule=`- Focus all 3 questions on past experiences/events requiring clear past-tense narration (first vs. recent, turning point, or past problem resolution) with distinct angles.`;
+        else if(mode==="drill_unrehearsed") extraRule=`- Design 3 genuinely unfamiliar, unscripted unexpected-topic questions (comparison, unexpected past situation, and social trend/opinion) that test whether the speaker maintains discourse without memorized templates.`;
+        else if(mode==="drill_roleplay") extraRule=`- Form a 3-step role-play drill: Q1 asks 3-4 specific questions or requests information, Q2 presents a problem and asks for 2-3 alternatives, Q3 asks about a similar past experience and solution.`;
+        else extraRule=`- Design 3 questions that encourage multi-part discourse development (opinion/conclusion + reason + specific past/present example + linking) using varied angles.`;
+      }else if(mode==="rp"){
         extraRule=`- All 3 questions form ONE connected role-play scenario on "${plan[0].topic}": Q1 sets up the situation and asks the test taker to ask 3-4 questions or request information, Q2 introduces a problem and asks for 2-3 alternatives, Q3 asks about a similar real-life experience and how it was solved.`;
       }else if(mode==="survey"){
-        extraRule=`- All 3 questions form ONE connected survey combo on "${plan[0].topic}": Q1 naturally refers to the background/activity survey ("In your survey, you mentioned...") and asks for description, Q2 asks for step-by-step routine/responsibilities, Q3 asks about a memorable or first/recent experience.`;
+        extraRule=`- All 3 questions form ONE connected survey combo on "${plan[0].topic}": Q1 naturally refers to the background/activity survey ("In your survey, you mentioned...") with its assigned angle, Q2 asks for routine/steps or another angle, Q3 asks about a memorable or first/recent experience.`;
       }else if(mode==="unexp"){
-        extraRule=`- All 3 questions form ONE connected unexpected-topic combo on "${plan[0].topic}" (treat as an unexpected topic; NEVER say "In your survey"): Q1 asks for description or past-to-present comparison, Q2 asks for a memorable experience, Q3 asks about current social issues/trends and the test taker's opinion.`;
+        extraRule=`- All 3 questions form ONE connected unexpected-topic combo on "${plan[0].topic}" (treat as an unexpected topic; NEVER say "In your survey"): vary the angle across questions (description/comparison, memorable experience, and social issues/opinion).`;
       }else{
-        extraRule=`- Items with "isSurvey": true come from the test taker's survey (Q2-Q7, Q11-Q13): naturally refer to the survey (e.g., "In your survey, you indicated that you live with your family in an apartment..." or "In your survey, you mentioned you enjoy going to the park...").
+        extraRule=`- Items with "isSurvey": true come from the test taker's survey (Q2-Q7, Q11-Q13): naturally refer to the survey while following each item's "angle" hint.
 - Questions 11-13 are one connected role-play scenario on the given topic: Q11 sets up the situation and asks the test taker to ask questions or request information, Q12 introduces a problem and asks for 2-3 alternatives, Q13 asks about a similar real experience.
 - Items with "isSurvey": false (Q8-Q10 and Q14-Q15) are unexpected topics: NEVER say "In your survey" for these items even if the topic is household chores.`;
       }
       const P=`You are an OPIc examiner. Target grade ${LV[S.lv]}, difficulty ${dif()} of 6 (1 = short everyday questions, 6 = abstract multi-part questions). Write the ${plan.length} questions in natural spoken English, one per item.
 ${bgInfo}
 Types: ${Object.entries(TY).map(e=>e[0]+"="+e[1]).join("; ")}; type 0 = ask the test taker to introduce themselves.
+Angle guidance dictionary: ${JSON.stringify(ANGLE_HINTS)}.
 Items (all topics are already given in English; NEVER use Korean or romanized Korean): ${JSON.stringify(plan)}.
+Recently asked questions to avoid repeating or wording nearly identically: ${JSON.stringify(recentQuestions)}.
+Recently used angles to rotate away from when possible: ${JSON.stringify(usedAngles)}.
 Rules:
 ${extraRule}
+- Each question must use fresh wording and a distinct angle/focus rather than recycling generic templates from recent sessions.
 - Natural spoken examiner style, 1-3 sentences each.${learnerCtx}
 Reply with only a JSON array like [{"n":1,"q":"..."}].`;
-      const a=await askAI(P,true);
-      if(Array.isArray(a)&&a.length>=plan.length){
-        qs=plan.map((p,i)=>({...p,q:String((a.find(x=>x.n===p.n)||a[i]).q)}));
+      const rawArr=await askAI(P,true,0.45);
+      const validated=validateGeneratedQuestions(rawArr, plan);
+      if(validated){
+        qs=validated;
+      }else{
+        usedFallback=true;
+        fallbackReason="AI 질문 응답 형식·문항 수 검증 실패로 기본 대체 질문 세트를 사용했습니다.";
       }
-    }catch(e){console.warn("AI 문제 생성 실패, 기본 문제로 대체:",e)}
+    }catch(e){
+      usedFallback=true;
+      fallbackReason=`AI 질문 생성 실패(${e&&e.message?e.message:"오류"})로 기본 대체 질문 세트를 사용했습니다.`;
+    }
   }
-  if(!qs) qs=plan.map(p=>({...p,q:fbq(p.t,p.topic,p.isSurvey!==false)}));
-  initSession(qs, label, mode==="full"?"full":"focus");
+
+  if(!qs){
+    qs=plan.map(p=>({...p,q:fbq(p.t,p.topic,p.isSurvey!==false,p.angle||"")}));
+  }
+  initSession(qs, label, mode==="full"?"full":"focus", drillKey, usedFallback, fallbackReason);
 }
 
 async function start(){
   if(S.picks.length<3){alert("활동을 3개 이상 선택하세요.");return}
-  await generateFromPlan(mkPlan(), "full", "전체 모의고사 (15문항)");
+  await generateFromPlan(mkPlan(), "full", "전체 모의고사 (15문항)", "");
 }
 
+/* P1 (6): Accurate Survey vs Unexpected Classification in Role-Play Focus */
 async function startFocus(mode){
+  const {topicCounts,usedAngles}=getRecentUsageSummary();
+  const usedSet=new Set(usedAngles);
   if(mode==="survey"){
     const topic=toEn(S.fSurvey);
-    const plan=[{n:1,t:1,topic,isSurvey:true},{n:2,t:2,topic,isSurvey:true},{n:3,t:r([3,4]),topic,isSurvey:true}];
-    await generateFromPlan(plan, "survey", `서베이 집중 · ${S.fSurvey}`);
+    const plan=[
+      {n:1,t:1,topic,isSurvey:true,angle:pickFreshAngle(["atmosphere_spot","routine_steps"],usedAngles,usedSet)},
+      {n:2,t:2,topic,isSurvey:true,angle:pickFreshAngle(["routine_steps","past_vs_now_contrast"],usedAngles,usedSet)},
+      {n:3,t:r([3,4]),topic,isSurvey:true,angle:pickFreshAngle(["first_vs_recent","memorable_turning_point"],usedAngles,usedSet)}
+    ];
+    await generateFromPlan(plan, "survey", `서베이 집중 · ${S.fSurvey}`, "");
   }else if(mode==="rp"){
     const topic=toEn(S.fRp);
-    const plan=[{n:1,t:r([5,6]),topic,isSurvey:true},{n:2,t:7,topic,isSurvey:true},{n:3,t:8,topic,isSurvey:true}];
-    await generateFromPlan(plan, "rp", `롤플레이 집중 · ${S.fRp}`);
+    const isSurveyTopic=HOME_SURVEY.includes(S.fRp)||S.picks.includes(S.fRp);
+    const plan=[
+      {n:1,t:r([5,6]),topic,isSurvey:isSurveyTopic,angle:pickFreshAngle(["ask_questions_3_4","request_info"],usedAngles,usedSet)},
+      {n:2,t:7,topic,isSurvey:isSurveyTopic,angle:pickFreshAngle(["problem_and_alternatives"],usedAngles,usedSet)},
+      {n:3,t:8,topic,isSurvey:isSurveyTopic,angle:pickFreshAngle(["past_problem_solved"],usedAngles,usedSet)}
+    ];
+    await generateFromPlan(plan, "rp", `롤플레이 집중 · ${S.fRp}`, "roleplay");
   }else if(mode==="unexp"){
-    const topic=S.fUnexp==="RANDOM"?r(POOL):S.fUnexp;
-    const plan=[{n:1,t:r([1,9]),topic,isSurvey:false},{n:2,t:4,topic,isSurvey:false},{n:3,t:10,topic,isSurvey:false}];
-    await generateFromPlan(plan, "unexp", `돌발 집중 · ${topic}`);
+    const freshPool=rankByFreshness(POOL,topicCounts);
+    const topic=S.fUnexp==="RANDOM"?(freshPool[0]||r(POOL)):S.fUnexp;
+    const plan=[
+      {n:1,t:r([1,9]),topic,isSurvey:false,angle:pickFreshAngle(["past_vs_now_contrast","atmosphere_spot"],usedAngles,usedSet)},
+      {n:2,t:4,topic,isSurvey:false,angle:pickFreshAngle(["memorable_turning_point","first_vs_recent"],usedAngles,usedSet)},
+      {n:3,t:10,topic,isSurvey:false,angle:pickFreshAngle(["trend_and_opinion"],usedAngles,usedSet)}
+    ];
+    await generateFromPlan(plan, "unexp", `돌발 집중 · ${topic}`, "unrehearsed");
   }
 }
 
+/* P1 (7): Preserve User Question Verbatim & Do Not Falsely Force isSurvey:true */
 function startCustom(){
   const raw=$("#cq")?$("#cq").value:S.customTxt;
   svCustom(raw);
-  const lines=raw.split(/\r?\n/).map(s=>s.replace(/^\s*(?:Q?\d+[\.\)\:\-]\s*)/i,"").trim()).filter(Boolean);
+  const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   if(!lines.length){alert("질문을 한 줄 이상 입력해 주세요.");return}
   releaseAudio();clearDraft();
-  const qs=lines.map((q,idx)=>({n:idx+1,t:null,topic:"custom script",q}));
-  initSession(qs, `직접 입력 (${qs.length}문항)`, "focus");
+  const qs=lines.map((q,idx)=>({n:idx+1,t:null,topic:"custom script",isSurvey:null,q}));
+  initSession(qs, `직접 입력 (${qs.length}문항)`, "focus", "", false, "");
 }
 
+/* Resume Draft Restoring Elapsed Time, Answers, Progress & Grading States */
 function resumeDraft(){
   const d=loadObj("opic_draft_v1");
   if(!d) return home();
   releaseAudio();
-  S.lv=d.lv??7;S.modeLabel=d.modeLabel||"모의시험";S.examKind=d.examKind||"full";S.qs=d.qs;S.i=d.i||0;S.ans=d.ans||[];
-  S.fb=[];S.fbTx=[];S.t0=Date.now();S.ph=0;S.sec=0;S.tx=S.ans[S.i]?.tx||"";S.interim="";S.srStatus="";S.rp=false;S.rpUntil=Infinity;S.finishing=false;
-  exam();speak();
+  S.lv=d.lv??7;
+  if(typeof d.strict==="boolean") S.strict=d.strict;
+  if(d.examMode==="actual"||d.examMode==="study") S.examMode=d.examMode;
+  S.modeLabel=d.modeLabel||"모의시험";
+  S.examKind=d.examKind||"full";
+  S.drillKey=d.drillKey||"";
+  S.usedFallback=!!d.usedFallback;
+  S.fallbackReason=d.fallbackReason||"";
+  S.qs=Array.isArray(d.qs)?d.qs:[];
+  S.i=Math.min(Math.max(0,d.i||0), Math.max(0,S.qs.length-1));
+  const savedElapsed=Math.max(0,Number(d.elapsedSec)||0);
+  S.t0=Date.now() - savedElapsed*1000;
+  S.ph=0;S.pz=0;S.sec=0;S.rp=false;S.rpUntil=Infinity;S.finishing=false;
+  S.gradingInFlight=new Set();S.isGrading=false;
+  S.ans=[];S.fb=[];S.fbTx=[];S.fbStatus=[];
+
+  S.qs.forEach((q,idx)=>{
+    const a=Array.isArray(d.ans)?d.ans[idx]:null;
+    const itSnap=Array.isArray(d.items)?d.items[idx]:null;
+    const tx=(a&&a.tx)||(itSnap&&itSnap.tx)||"";
+    const sec=(a&&a.sec)||(itSnap&&itSnap.sec)||0;
+    const normRes=(a&&a.res)?normFb(a.res):((itSnap&&itSnap.res)?normFb(itSnap.res):null);
+    const st=normRes?"done":((a&&a.gradingStatus)||(itSnap&&itSnap.gradingStatus)||(tx.trim()?"ungraded":"pending"));
+    S.ans[idx]={tx,sec,url:null,blob:null};
+    S.fb[idx]=normRes;
+    S.fbTx[idx]=normRes?tx:"";
+    S.fbStatus[idx]=st;
+  });
+
+  S.items=S.qs.map((q,idx)=>({
+    n:q.n,t:q.t,topic:q.topic,isSurvey:q.isSurvey===undefined?true:q.isSurvey,angle:q.angle||"",q:q.q,
+    tx:S.ans[idx].tx,sec:S.ans[idx].sec,url:null,
+    res:S.fb[idx]||null,
+    gradingStatus:S.fbStatus[idx],
+    errMsg:(Array.isArray(d.items)&&d.items[idx]&&d.items[idx].errMsg)||""
+  }));
+  S.overallEval=d.overallEval?normOverallEval(d.overallEval):null;
+  S.tx=S.ans[S.i]?.tx||"";S.interim="";S.srStatus="";
+
+  const hasAnyAnswered=S.items.some(x=>x.tx&&x.tx.trim());
+  const hasPendingOrFailed=S.items.some(x=>x.tx&&x.tx.trim() && x.gradingStatus!=="done");
+  if(hasAnyAnswered && (S.i>=S.qs.length-1 && hasPendingOrFailed)){
+    end();
+  }else{
+    exam();speak();
+  }
 }
 
-const left=()=>Math.max(0,2400-Math.floor((Date.now()-S.t0)/1000));
+const left=()=>Math.max(0,2400-getElapsedSec());
 const rpOpen=()=>Date.now()<=S.rpUntil;
 
 function speak(manual){
@@ -1126,6 +2101,13 @@ async function backHome(){
   clearInterval(S.iv);clearInterval(S.rv);
   try{speechSynthesis.cancel()}catch(e){}
   try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
+  flushInterim();
+  if(S.ph===1 && S.qs[S.i]){
+    const curTx=currentDraftText();
+    S.ans[S.i]=Object.assign(S.ans[S.i]||{},{tx:curTx,sec:S.sec});
+    if(!S.fbStatus[S.i]) S.fbStatus[S.i]=curTx.trim()?"ungraded":"pending";
+  }
+  saveDraft();
   S.interim="";S.ph=0;S.pz=0;await recStop();home();
 }
 
@@ -1133,16 +2115,30 @@ async function backHome(){
 function ctl(){
   const last=S.i>=S.qs.length-1;
   return S.ph===0
-    ?`<button class="b p" onclick="begin()">🎙 답변 시작</button><button class="b" onclick="S.ans[S.i]={tx:'',sec:0};saveDraft();next()">건너뛰기</button>`
+    ?`<button class="b p" onclick="begin()">🎙 답변 시작</button><button class="b" onclick="skipQuestion()">건너뛰기</button>`
     :S.ph===1
       ?(S.pz===1?`<span class="mu">질문 재생 중 · 녹음 일시정지</span>`:S.pz===2?`<button class="b p" onclick="resume()">🎙 이어서 답변</button>`:"")+`<button class="b r" onclick="finish()">⏹ 답변 종료</button>`
       :`<button class="b p" onclick="next()">${!last?"다음 문제 →":"시험 종료"}</button>`;
 }
 
+function skipQuestion(){
+  const idx=S.i;
+  S.ans[idx]=Object.assign(S.ans[idx]||{},{tx:"",sec:0});
+  S.fbStatus[idx]="pending";
+  saveDraft();
+  next();
+}
+
 function exam(){
   nav(0);const q=S.qs[S.i];
-  $("#app").innerHTML=`<div class="row" style="justify-content:space-between"><span><b>Q${q.n} / ${S.qs.length}</b> <span class="tag">${esc(S.modeLabel)}</span> ${S.strict?`<span class="tag strict">칼채점</span>`:""} <button class="chip" onclick="backHome()">← 홈으로</button></span><span class="mu">남은 시간 <span id="tl">${fmt(left())}</span></span></div>
-  <div class="card"><span class="tag">${tyTag(q.t)}</span><span class="tag">${esc(topicLabel(q.topic))}</span>
+  const fLbl=famLabel(q);
+  const srcTag=fLbl==="돌발·비서베이"?`<span class="tag warn">돌발·비서베이</span>`:fLbl==="유형미분류"?`<span class="tag">유형 미분류</span>`:`<span class="tag">서베이</span>`;
+  const mTag=S.examMode==="actual"?`<span class="tag strict">실전 모드</span>`:`<span class="tag">학습 모드</span>`;
+  const fbBanner=S.usedFallback?`<div class="card" style="border-color:var(--wn)"><span class="tag warn">기본 대체 질문</span> <span class="mu">${esc(S.fallbackReason||"AI 질문 생성 실패로 기본 질문을 사용 중입니다.")}</span></div>`:"";
+
+  $("#app").innerHTML=`<div class="row" style="justify-content:space-between"><span><b>Q${q.n} / ${S.qs.length}</b> ${mTag} <span class="tag">${esc(S.modeLabel)}</span> ${S.strict?`<span class="tag strict">보수적기준</span>`:""} <button class="chip" onclick="backHome()">← 홈으로</button></span><span class="mu">남은 시간 <span id="tl">${fmt(left())}</span></span></div>
+  ${fbBanner}
+  <div class="card">${srcTag}<span class="tag">${tyTag(q.t)}</span><span class="tag">${esc(topicLabel(q.topic))}</span>
   <div class="q" id="qq" style="${S.show?"":"filter:blur(7px)"}">${esc(q.q)}</div>
   <div class="row"><button class="b" id="rb2" onclick="speak(1)">🔊 다시 듣기 <span id="rp"></span></button><button class="b" onclick="S.show=!S.show;$('#qq').style.filter=S.show?'':'blur(7px)'">문제 글자 보기/숨기기</button></div></div>
   <div class="card"><div class="row" style="justify-content:space-between"><div class="timer" id="tt">${fmt(S.sec)}</div><div class="mu">권장 50초~1분 30초 · 최대 2분</div></div><div class="bar"><i id="tb"></i></div>
@@ -1150,6 +2146,9 @@ function exam(){
   <div class="mu" id="live" style="min-height:44px;margin-top:6px;padding:8px;background:var(--bg);border-radius:8px">${esc(currentDraftText()||S.srStatus)}</div>
   <div class="row" id="ctl">${ctl()}</div></div><div id="fbx"></div>`;
   clearInterval(S.rv);S.rv=setInterval(rpTick,250);rpTick();
+  if(S.examMode==="study" && S.fb[S.i] && typeof S.fb[S.i]!=="function" && S.fb[S.i].est){
+    showFb(S.i, S.fb[S.i]);
+  }
 }
 
 async function begin(){
@@ -1172,6 +2171,7 @@ function runTimer(){
     const b=$("#tb");
     b.style.width=Math.min(100,S.sec/120*100)+"%";
     b.style.background=S.sec>=50&&S.sec<=90?"var(--ok)":S.sec>90?"var(--wn)":"var(--mu)";
+    if(S.sec%5===0) saveDraft();
     if(S.sec>=120) finish();
     if(left()<=0) finishAndEnd();
   },1000);
@@ -1185,6 +2185,17 @@ function flushInterim(){
   }
 }
 
+function consumeSrEvent(e){
+  let p="";
+  for(let i=e.resultIndex;i<e.results.length;i++){
+    const tr=e.results[i][0].transcript.trim();
+    if(!tr) continue;
+    if(e.results[i].isFinal) S.tx=(S.tx+" "+tr).replace(/\s+/g," ").trim();
+    else p+=(p?" ":"")+tr;
+  }
+  S.interim=p;
+}
+
 function sr(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!R){
@@ -1193,21 +2204,14 @@ function sr(){
     return;
   }
   try{
-    if(S.sr){try{S.sr.onend=null;S.sr.onerror=null;S.sr.stop()}catch(e){}}
+    if(S.sr){try{S.sr.onend=null;S.sr.onerror=null;S.sr.onresult=null;S.sr.stop()}catch(e){}}
     S.sr=new R();S.sr.lang="en-US";S.sr.continuous=true;S.sr.interimResults=true;
     S.sr.onstart=()=>{
       S.srStatus="🎙 듣는 중… 영어로 말씀해 주세요";
       live();
     };
     S.sr.onresult=e=>{
-      let p="";
-      for(let i=e.resultIndex;i<e.results.length;i++){
-        const tr=e.results[i][0].transcript.trim();
-        if(!tr) continue;
-        if(e.results[i].isFinal) S.tx=(S.tx+" "+tr).replace(/\s+/g," ").trim();
-        else p+=(p?" ":"")+tr;
-      }
-      S.interim=p;
+      consumeSrEvent(e);
       live();
     };
     S.sr.onerror=e=>{
@@ -1246,20 +2250,58 @@ async function recStart(){
   }
 }
 
+/* P0 (4): Resilient MediaRecorder Stop with Pre-saved Transcript, Error Handler, Timeout & Track Cleanup */
+function cleanupMediaStream(){
+  if(S.ms){
+    try{S.ms.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}catch(e){}
+    S.ms=null;
+  }
+}
+
 function recStop(){
   return new Promise(res=>{
     const m=S.mr;
-    if(!m||m.state==="inactive"){res(null);return}
-    m.onstop=()=>{
-      try{S.ms.getTracks().forEach(t=>t.stop())}catch(e){}
-      const blob=new Blob(S.ch,{type:m.mimeType||"audio/webm"});
-      const u=URL.createObjectURL(blob);
-      S.urls.push(u);res({url:u,blob});
+    S.mr=null;
+    if(!m){
+      cleanupMediaStream();
+      res(null);
+      return;
+    }
+    let settled=false;
+    const finalize=()=>{
+      if(settled) return;
+      settled=true;
+      clearTimeout(stopTimer);
+      cleanupMediaStream();
+      try{
+        if(Array.isArray(S.ch) && S.ch.length>0){
+          const blob=new Blob(S.ch,{type:m.mimeType||"audio/webm"});
+          const u=URL.createObjectURL(blob);
+          S.urls.push(u);
+          res({url:u,blob});
+          return;
+        }
+      }catch(e){}
+      res(null);
     };
-    m.stop();
+    const stopTimer=setTimeout(()=>{
+      finalize();
+    },1500);
+
+    m.onstop=finalize;
+    m.onerror=()=>{
+      finalize();
+    };
+    try{
+      if(m.state!=="inactive") m.stop();
+      else finalize();
+    }catch(e){
+      finalize();
+    }
   });
 }
 
+/* Save Raw Answer First Before Stopping Recorder or Calling AI */
 async function finish(){
   if(S.ph!==1)return;
   S.ph=2;S.pz=0;clearInterval(S.iv);
@@ -1267,20 +2309,45 @@ async function finish(){
   try{
     if(S.sr){
       S.sr.onend=null;
-      S.sr.stop();
-      await new Promise(r=>setTimeout(r,250));
+      S.sr.onerror=null;
+      try{S.sr.stop()}catch(e){}
+      await new Promise(r=>setTimeout(r,350));
+      S.sr.onresult=null;
     }
   }catch(e){}
   flushInterim();
   const finalTx=currentDraftText();
   S.tx=finalTx;
   live();
-  const rec=await recStop();
+
   const idx=S.i;
-  S.ans[idx]={tx:finalTx,url:rec?rec.url:null,blob:rec?rec.blob:null,sec:S.sec};
+  const q=S.qs[idx];
+  // 녹음 종료 대기·오류와 무관하게 답변 원문을 먼저 저장
+  S.ans[idx]={tx:finalTx,url:null,blob:null,sec:S.sec};
+  S.fbStatus[idx]=finalTx.trim()?"ungraded":"pending";
+  S.items[idx]={
+    n:q.n,t:q.t,topic:q.topic,isSurvey:q.isSurvey===undefined?true:q.isSurvey,angle:q.angle||"",q:q.q,
+    tx:finalTx,sec:S.sec,url:null,
+    res:S.fb[idx]&&S.fb[idx].est?S.fb[idx]:null,
+    gradingStatus:S.fbStatus[idx],
+    errMsg:""
+  };
   saveDraft();
+
+  const rec=await recStop();
+  if(rec){
+    S.ans[idx].url=rec.url;
+    S.ans[idx].blob=rec.blob;
+    if(S.items[idx]) S.items[idx].url=rec.url;
+  }
+
   const c=$("#ctl");if(c)c.innerHTML=ctl();
-  await fbRun(idx);
+  if(S.examMode==="study"){
+    await fbRun(idx);
+  }else{
+    const fbx=$("#fbx");
+    if(fbx) fbx.innerHTML='<div class="card"><div class="mu">🎯 실전 모드: 원본 답변이 저장되었습니다. 피드백은 전체 시험 종료 후 제공됩니다.</div></div>';
+  }
 }
 
 async function finishAndEnd(){
@@ -1299,228 +2366,622 @@ function next(){
   }
 }
 
-/* per-question feedback (with automatic audio STT fallback) */
+/* Per-Question Feedback Bound to Question Index `targetIdx` */
 const stc=g=>{const s=g.struct||{};return ["conclusion","reason","experience","closing"].map((k,j)=>`<span class="tag ${s[k]?"on":""}">${["결론·의견","이유","경험","마무리"][j]} ${s[k]?"✓":"✗"}</span>`).join("")+`<div class="mu">${esc(s.note||"")}</div>`};
-const mini=g=>`<b>피드백 ${S.strict?`<span class="tag strict">칼채점</span>`:""}</b><div>${stc(g)}</div><b>문법 오류</b>${lst((g.grammar||[]).slice(0,3))}<b>표현의 자연스러움</b>${lst((g.natural||[]).slice(0,2))}<p class="mu">${esc(g.fluency)}</p>`;
+const mini=g=>`<b>1차 문항 진단 (ACTFL 기준 · 전사 텍스트) ${S.strict?`<span class="tag strict">보수적기준</span>`:""}</b>
+  ${g.globalTasks?`<div class="mu" style="margin-top:4px"><b>Global Tasks (과제 수행):</b> ${esc(g.globalTasks)}</div>`:""}
+  ${g.unrehearsedControl?`<div class="mu"><b>낯선 질문 대응력:</b> ${esc(g.unrehearsedControl)}</div>`:""}
+  <div>${stc(g)}</div>
+  <b>문법 오류</b>${lst((g.grammar||[]).slice(0,3))}
+  <b>표현의 자연스러움</b>${lst((g.natural||[]).slice(0,2))}
+  <p class="mu"><b>Accuracy/Comprehensibility:</b> ${esc(g.accuracyNote||g.deliveryNote||"")}</p>`;
 
-function showFb(i,g,customMsg){
-  const e=$("#fbx");if(!e||S.i!==i)return;
-  e.innerHTML='<div class="card">'+(
-    g==="wait"
-      ?`<div class="mu">${esc(customMsg||"AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.")}</div>`
-      :g
-        ?mini(g)+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
-        :`<div class="mu">${esc(customMsg||(S.key?"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)":"API 키가 없어 AI 즉시 피드백을 생략했습니다."))}</div>`+(S.ans[i]?.url?`<audio controls src="${S.ans[i].url}" style="width:100%;margin-top:8px"></audio>`:"")
-  )+'</div>';
+function renderItemFeedbackBox(targetIdx, g, customMsg, isErr=false){
+  if(S.examMode==="actual") return "";
+  const audioHtml=S.ans[targetIdx]?.url?`<audio controls src="${S.ans[targetIdx].url}" style="width:100%;margin-top:8px"></audio>`:"";
+  if(g==="wait"){
+    return `<div class="card"><div class="mu">${esc(customMsg||`Q${S.qs[targetIdx]?.n||targetIdx+1} 1차 진단을 수행하는 중… 다음 문항으로 이동해도 해당 문항에 저장됩니다.`)}</div>${audioHtml}</div>`;
+  }
+  if(g){
+    return `<div class="card" style="border-color:var(--ok)"><div class="mu" style="margin-bottom:4px"><b>Q${S.qs[targetIdx]?.n||targetIdx+1} 피드백 저장됨</b></div>${mini(g)}${audioHtml}</div>`;
+  }
+  const msg=customMsg||(S.key?"답변 텍스트가 없어 1차 진단을 보류했습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)":"API 키가 없어 AI 즉시 피드백을 생략했습니다.");
+  return `<div class="card"><div class="${isErr?"err":"mu"}">${esc(msg)}</div>${audioHtml}</div>`;
 }
 
-async function fbRun(i){
-  const a=S.ans[i],q=S.qs[i];
-  if(!a){showFb(i,null);return}
-  if(!S.key){showFb(i,null,"API 키가 없어 AI 즉시 피드백을 생략했습니다.");return}
+function showFb(targetIdx, g, customMsg, isErr=false){
+  if(S.examMode==="actual") return;
+  const e=$("#fbx");
+  if(!e || S.i!==targetIdx) return;
+  e.innerHTML=renderItemFeedbackBox(targetIdx, g, customMsg, isErr);
+}
 
-  if(!a.tx.trim() && a.blob && a.blob.size>500){
-    showFb(i,"wait","실시간 텍스트가 비어 있어 녹음 오디오에서 AI가 직접 음성을 변환하는 중…");
-    const stt=await transcribeBlob(a.blob);
-    if(stt){
-      a.tx=stt;
-      if(S.i===i){S.tx=stt;S.interim="";live()}
+async function fbRun(targetIdx){
+  const a=S.ans[targetIdx], q=S.qs[targetIdx];
+  if(!a||!q) return;
+  if(S.gradingInFlight.has(targetIdx)) return;
+  S.gradingInFlight.add(targetIdx);
+
+  try{
+    if(!S.key){
+      S.fbStatus[targetIdx]="ungraded";
       saveDraft();
+      showFb(targetIdx,null,"API 키가 없어 AI 즉시 피드백을 생략했습니다.");
+      return null;
     }
-  }
 
-  if(!a.tx.trim()){
-    showFb(i,null,"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)");
-    return;
-  }
-
-  S.fbTx[i]=a.tx;
-  showFb(i,"wait","AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.");
-  S.fb[i]=one(q,a.tx).then(g=>{S.fb[i]=g;showFb(i,g);return g});
-}
-
-/* edit */
-function end(){
-  nav(0);clearInterval(S.iv);clearInterval(S.rv);
-  try{speechSynthesis.cancel()}catch(e){}
-  $("#app").innerHTML=`<h1>답변 확인 및 수정</h1>
-  <div class="mu" style="margin-bottom:10px">음성 인식 오타를 녹음을 들으며 실제 발화대로 고친 뒤 채점하세요. ${S.strict?`<b style="color:var(--bad)">[실전 칼채점관 모드 적용 중]</b>`:""}</div>
-  ${S.qs.map((q,i)=>{
-    const a=S.ans[i]||{tx:""};
-    return `<div class="card"><b>Q${q.n}</b> <span class="tag">${tyTag(q.t)}</span><div class="mu">${esc(q.q)}</div>${a.url?`<audio controls src="${a.url}" style="width:100%;margin:6px 0"></audio>`:""}<textarea id="t${i}" placeholder="답변 없음 (직접 입력 가능)">${esc(a.tx)}</textarea></div>`;
-  }).join("")}
-  <button class="b p" onclick="grade()">채점 시작</button>`;
-}
-
-/* grading */
-async function one(q,tx){
-  const qType=q.t===0?"self-introduction":q.t?TY[q.t]:"general OPIc speaking question";
-  const strictRubric=S.strict?`
-STRICT ACTFL CALIBRATED RATER MODE (NO GRADE INFLATION):
-- Be ruthlessly objective, cold, and uncompromising like a strict senior ACTFL OPIc rater. Eliminate empty praise ("Good job", "Overall nice"). Focus strictly on why the response falls short of ${LV[S.lv]}.
-- Conservative grade ceiling:
-  * NEVER award IH or AL if the response relies on short disconnected sentences, lacks paragraph-level discourse connectors, or has 2+ noticeable tense/agreement errors. Cap such answers at IM2 or IM3.
-  * For IH: demand clear paragraph structure, sustained control of past/present/future time frames, and concrete sensory/situational details.
-  * For AL: demand sophisticated vocabulary, complex multi-clause cohesion, effortless handling of complications/abstract issues, and zero breakdown in tense control.
-- Task completion audit:
-  * If role-play asks for 3-4 questions or 2-3 alternatives and the speaker provides fewer, immediately penalize the grade and point out the missing count.
-  * If a past-experience prompt is answered mostly in present tense, penalize heavily for time-frame breakdown.
-  * Short answers (under 40 words) cannot exceed IM1/IM2 regardless of grammar accuracy.`:`
-- Evaluate fairly according to standard OPIc criteria for target grade ${LV[S.lv]}.`;
-
-  const P=`You are an experienced OPIc rater. Target grade: ${LV[S.lv]}. Question type: ${qType}. Question: ${q.q}
-Answer (a speech transcript; ignore punctuation/capitalization): ${tx}
-${strictRubric}
-Analyze the sentences actually spoken. If the answer is very short (under 5 words), explain why it is insufficient for ${LV[S.lv]} and suggest how to expand it. Never rewrite the whole answer into a model answer; point out only parts to fix. Explanations in Korean, examples in English.
-Reply with ONLY JSON:
-{"grammar":[{"orig":"","cat":"tense|article|number|preposition|be-verb|other","why":"","fix":""}],"natural":[{"orig":"","why":"","fix":""}],"fluency":"unnecessary repetition, awkward connections, causes of breaks","structure":"whether it answered the question, task completion count, and paragraph flow","fit":"cold, specific diagnosis of whether it reaches ${LV[S.lv]} and exact gaps to fix","phrases":["2-3 useful expressions for this topic with short Korean gloss"],"struct":{"conclusion":true,"reason":true,"experience":true,"closing":true,"note":"one Korean line on whether it follows conclusion/opinion -> reason -> experience -> closing"},"est":"one of ${LV.join("|")}"}`;
-  for(let k=0;k<2;k++){
-    try{
-      const raw=await askAI(P,true);
-      const norm=normFb(raw);
-      if(norm) return norm;
-    }catch(e){}
-  }
-  return null;
-}
-
-async function grade(){
-  nav(0);
-  S.qs.forEach((q,i)=>{
-    const e=$("#t"+i);
-    S.ans[i]=Object.assign(S.ans[i]||{},{tx:e?e.value.trim():""});
-  });
-
-  if(S.key){
-    const needStt=S.qs.map((q,i)=>i).filter(i=>!S.ans[i].tx && S.ans[i].blob && S.ans[i].blob.size>500);
-    if(needStt.length){
-      $("#app").innerHTML=`<div class="card"><b>녹음 파일에서 누락된 음성 인식 중…</b><div class="mu">${needStt.length}개 문항 변환 중</div></div>`;
-      for(const i of needStt){
-        const stt=await transcribeBlob(S.ans[i].blob);
-        if(stt) S.ans[i].tx=stt;
+    let sttErr="";
+    if(!a.tx.trim() && a.blob && a.blob.size>500){
+      S.fbStatus[targetIdx]="grading";
+      showFb(targetIdx,"wait","실시간 텍스트가 비어 있어 녹음 오디오에서 음성을 변환하는 중…");
+      const sttRes=await transcribeBlob(a.blob);
+      if(sttRes.text){
+        a.tx=sttRes.text;
+        if(S.items[targetIdx]) S.items[targetIdx].tx=sttRes.text;
+        if(S.i===targetIdx){S.tx=sttRes.text;S.interim="";live()}
+        saveDraft();
+      }else{
+        sttErr=sttRes.error||"";
       }
     }
-  }
 
-  S.items=S.qs.map((q,i)=>({n:q.n,t:q.t,topic:q.topic,q:q.q,tx:S.ans[i].tx,url:S.ans[i].url,res:null}));
-  clearDraft();
-
-  if(!S.key){
-    S.hist.push({ts:Date.now(),lv:S.lv,strict:S.strict,kind:S.examKind,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,q:x.q,tx:x.tx,res:null}))});
-    store();
-    report("Gemini API 키가 설정되지 않아 AI 채점을 건너뛰었습니다. 아래 원문을 복사해 채팅에 붙여넣어 채점받으실 수 있습니다.", S.strict);
-    return;
-  }
-
-  const todo=S.items.filter(x=>x.tx.trim().length>0);
-  let done=0;
-  $("#app").innerHTML=`<div class="card"><b>${S.strict?"🔥 실전 칼채점관 모드로 채점 중…":"AI 채점 중…"}</b><div class="mu" id="gp">0 / ${todo.length} 완료</div></div>`;
-
-  for(let i=0;i<todo.length;i+=3){
-    await Promise.allSettled(todo.slice(i,i+3).map(async it=>{
-      const k=S.qs.findIndex(q=>q.n===it.n);
-      it.res=(S.fb[k]&&S.fbTx[k]===it.tx)?await S.fb[k]:await one(it,it.tx);
-      done++;
-      const g=$("#gp");if(g)g.textContent=done+" / "+todo.length+" 완료";
-    }));
-  }
-
-  let autoSaved=0;
-  S.items.forEach(it=>{
-    if(it.res && isIHPlus(it.res.est)){
-      if(pushMasterItem(it,true)) autoSaved++;
+    if(!a.tx.trim()){
+      S.fbStatus[targetIdx]=sttErr?"failed":"pending";
+      if(S.items[targetIdx]){
+        S.items[targetIdx].gradingStatus=S.fbStatus[targetIdx];
+        S.items[targetIdx].errMsg=sttErr;
+      }
+      saveDraft();
+      const msg=sttErr||"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)";
+      showFb(targetIdx,null,msg,!!sttErr);
+      return null;
     }
-  });
-  if(autoSaved>0) svM();
 
-  S.hist.push({ts:Date.now(),lv:S.lv,strict:S.strict,kind:S.examKind,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,q:x.q,tx:x.tx,res:x.res}))});
-  store();
-  report(autoSaved>0?`🎉 IH 등급 이상 달성 답변 ${autoSaved}개가 자동으로 '정리본' 탭에 저장되었습니다!`:"", S.strict);
+    S.fbTx[targetIdx]=a.tx;
+    S.fbStatus[targetIdx]="grading";
+    if(S.items[targetIdx]) S.items[targetIdx].gradingStatus="grading";
+    saveDraft();
+    showFb(targetIdx,"wait",`Q${q.n} 1차 진단을 수행하는 중… 다음 문항으로 넘어가도 Q${q.n}에 정확히 저장됩니다.`);
+
+    const rObj=await one(q, a.tx);
+    if(rObj && rObj.fb){
+      S.fb[targetIdx]=rObj.fb;
+      S.fbStatus[targetIdx]="done";
+      if(S.items[targetIdx]){
+        S.items[targetIdx].res=rObj.fb;
+        S.items[targetIdx].gradingStatus="done";
+        S.items[targetIdx].errMsg="";
+      }
+      saveDraft();
+      showFb(targetIdx, rObj.fb);
+      return rObj.fb;
+    }
+    S.fb[targetIdx]=null;
+    S.fbStatus[targetIdx]="failed";
+    const errText=rObj?.err||"1차 진단 실패";
+    if(S.items[targetIdx]){
+      S.items[targetIdx].gradingStatus="failed";
+      S.items[targetIdx].errMsg=errText;
+    }
+    saveDraft();
+    showFb(targetIdx, null, errText, true);
+    return null;
+  }finally{
+    S.gradingInFlight.delete(targetIdx);
+  }
+}
+
+/* Edit / Resume Grading Screen */
+function end(){
+  nav(0);clearInterval(S.iv);clearInterval(S.rv);S.finishing=false;
+  try{speechSynthesis.cancel()}catch(e){}
+
+  const ungradedOrFailedIndices=[];
+  S.qs.forEach((q,i)=>{
+    const st=S.fbStatus[i]||(S.items[i]&&S.items[i].gradingStatus)||(S.fb[i]&&S.fb[i].est?"done":((S.ans[i]?.tx||"").trim()?"ungraded":"pending"));
+    if((S.ans[i]?.tx||"").trim() && st!=="done") ungradedOrFailedIndices.push(i);
+  });
+
+  const fbBanner=S.usedFallback?`<div class="card" style="border-color:var(--wn)"><span class="tag warn">기본 대체 질문</span> <span class="mu">${esc(S.fallbackReason||"AI 질문 생성 실패로 기본 질문이 출제되었습니다.")}</span></div>`:"";
+  const statusBanner=(S.fb.some(x=>x&&x.est) || ungradedOrFailedIndices.length>0)?`<div class="card">
+    <b>채점 진행 상태 요약</b>
+    <div class="mu" style="margin-top:4px">
+      완료: <b>${S.fb.filter(x=>x&&x.est).length}문항</b> · 미채점/실패: <b>${ungradedOrFailedIndices.length}문항</b> (완료된 문항은 유지되고 미채점·실패 문항만 채점/재시도합니다)
+    </div>
+  </div>`:"";
+
+  $("#app").innerHTML=`<h1>답변 확인 및 채점</h1>
+  <div class="mu" style="margin-bottom:10px">음성 인식 오타를 녹음을 들으며 실제 발화대로 고친 뒤 채점을 진행하세요. 이미 완료된 문항 결과는 보존됩니다.</div>
+  ${fbBanner}
+  ${statusBanner}
+  ${S.qs.map((q,i)=>{
+    const a=S.ans[i]||{tx:""};
+    const isDone=!!(S.fb[i]&&S.fb[i].est);
+    const st=isDone?"done":(S.fbStatus[i]||(a.tx.trim()?"ungraded":"pending"));
+    const stTag=isDone?`<span class="tag ih">채점 완료</span>`:st==="failed"?`<span class="tag strict">채점 실패</span>`:a.tx.trim()?`<span class="tag warn">미채점</span>`:`<span class="tag">미응답</span>`;
+    return `<div class="card"><b>Q${q.n}</b> ${stTag} <span class="tag">${famLabel(q)}</span><span class="tag">${tyTag(q.t)}</span><div class="mu">${esc(q.q)}</div>${a.url?`<audio controls src="${a.url}" style="width:100%;margin:6px 0"></audio>`:""}<textarea id="t${i}" placeholder="답변 없음 (직접 입력 가능)">${esc(a.tx)}</textarea></div>`;
+  }).join("")}
+  <div class="row">
+    <button class="b p" onclick="grade(false)">미채점·실패 문항 채점 진행</button>
+    <button class="b" onclick="grade(true)">전체 문항 다시 채점</button>
+  </div>`;
+}
+
+/* P1 (5 & 7): Coherent Per-Item & Holistic Evaluation + Unclassified Custom Question Support */
+function describeFamiliarity(q){
+  if(!q || q.isSurvey===null || q.isSurvey===undefined || q.t===null || q.topic==="custom script"){
+    return "USER-PROVIDED / UNCLASSIFIED QUESTION (do not force survey vs. unexpected assumptions; evaluate response directly against the question asked)";
+  }
+  return q.isSurvey===false
+    ? "UNEXPECTED / UNREHEARSED TOPIC (check spontaneous coping and discourse stability without relying on canned lines)"
+    : "SURVEY / FAMILIAR TOPIC";
+}
+
+async function one(q,tx){
+  const qType=q.t===0?"self-introduction":q.t?TY[q.t]:"user-provided or general OPIc speaking question";
+  const familiarity=describeFamiliarity(q);
+  const calCtx=buildCalibrationContext();
+  const conservativeRule=S.strict
+    ?`Apply a strictly conservative ACTFL OPIc rater standard for target ${LV[S.lv]}: NEVER inflate the rating when evidence is thin, fragmented, or overly rehearsed. Do NOT judge solely by grammar error counts; weigh task fulfillment, specificity, coherence, and sustained discourse control.`
+    :`Evaluate objectively by official ACTFL OPIc criteria without over-relying on raw grammar counts or inflating thin answers.`;
+
+  const P=`You are performing Stage 1 (per-item diagnostic evaluation) of an official-style OPIc assessment.
+Target grade: ${LV[S.lv]}. Question familiarity: ${familiarity}. Question type: ${qType}. Question: ${q.q}
+Speech transcript (punctuation/capitalization from ASR; pronunciation, intonation, speaking rate, and pauses are NOT directly measured here): ${tx}
+${conservativeRule}${calCtx}
+
+Grade reference anchors:
+- IM2/IM3: Intermediate Low/Mid — mostly simple/compound sentences, present/past handled unevenly, asks/answers directly with limited elaboration or occasional breakdowns on unfamiliar/multi-step tasks.
+- IH: Intermediate High — consistently sustains paragraph-length discourse across time frames (past/present/future) and handles role-play/unexpected topics with connected sentences, concrete examples, and minor slips that do not obscure meaning.
+- AL: Advanced Low — consistently narrates and describes in paragraphs across time frames, handles unexpected/complex situations and abstract/issue prompts with clear organization, rich detail, and strong control.
+
+Evaluate ALL FIVE dimensions on the spoken transcript:
+1) globalTasks (Global Tasks/Functions): Did the speaker fulfill what the prompt/role-play asked?
+2) contextContent (Context/Content): Specificity, relevance, and concrete detail/examples.
+3) accuracyNote (Accuracy/Comprehensibility): Grammar, vocabulary, and cohesion effect on comprehensibility (explicitly noting pronunciation/intonation/rate/pauses are not directly evaluated from text).
+4) textType (Text Type): Discourse length/sustainability, sentence linking, and paragraph-level organization.
+5) unrehearsedControl: How well the speaker copes with unfamiliar/unexpected/unclassified demands without falling back on generic memorized lines.
+
+Also evaluate whether this answer is strong as a reusable speaking asset ("reusableAsset": {eligible, title, reusableTopics, reason}) based on reusability, concreteness, sentence accuracy, ease of speaking, and task fulfillment—NOT merely length or grade label.
+Also provide "sentenceDiffs": split the speaker's actual sentences in order and show a meaning-preserving correction for each sentence (keep original meaning/facts; only fix grammar and unnatural wording; keep "fix" equal to "orig" if already natural).
+
+Explanations in Korean, English examples in English.
+Reply with ONLY JSON:
+{"globalTasks":"Korean diagnosis","contextContent":"Korean diagnosis","accuracyNote":"Korean diagnosis","textType":"Korean diagnosis","unrehearsedControl":"Korean diagnosis of spontaneous/unrehearsed handling","grammar":[{"orig":"","cat":"tense|article|number|preposition|be-verb|other","why":"","fix":""}],"natural":[{"orig":"","why":"","fix":""}],"sentenceDiffs":[{"orig":"","fix":"","why":"Korean reason"}],"reusableAsset":{"eligible":false,"title":"","reusableTopics":"","reason":""},"fit":"Korean diagnosis of strengths & gaps relative to ${LV[S.lv]}","phrases":["2-3 useful expressions with short Korean gloss"],"struct":{"conclusion":true,"reason":true,"experience":true,"closing":true,"note":"one Korean line on conclusion -> reason -> experience -> closing"},"est":"one of ${LV.join("|")}"}`;
+
+  let lastErr="1차 문항 진단을 생성하지 못했습니다.";
+  for(let k=0;k<2;k++){
+    try{
+      const raw=await askAI(P,true,0.15);
+      const norm=normFb(raw);
+      if(norm) return {fb:norm,err:""};
+      lastErr="1차 진단 응답이 비어 있거나 필수 필드가 누락되었습니다.";
+    }catch(e){
+      lastErr=e&&e.message?e.message:"AI 호출 중 오류 발생";
+      if(lastErr.includes("HTTP 401")||lastErr.includes("HTTP 403")||lastErr.includes("HTTP 400")) break;
+    }
+  }
+  return {fb:null,err:lastErr};
+}
+
+async function overallExam(items){
+  const answered=items.filter(x=>x.tx&&x.tx.trim());
+  if(!answered.length) return null;
+
+  const calCtx=buildCalibrationContext();
+  const summaryInput=items.map(it=>({
+    n:it.n,
+    familiarity:describeFamiliarity(it),
+    type:tyTag(it.t),
+    topic:it.topic,
+    q:it.q,
+    answer:it.tx||"(no response)",
+    stage1Est:it.res?it.res.est:"ungraded",
+    globalTasks:it.res?it.res.globalTasks:"",
+    textType:it.res?it.res.textType:"",
+    unrehearsedControl:it.res?it.res.unrehearsedControl:"",
+    grammarErrors:(it.res&&Array.isArray(it.res.grammar))?it.res.grammar.length:0
+  }));
+
+  const P=`You are performing Stage 2 (holistic OPIc exam rating) modeled on official ACTFL OPIc evaluation.
+Target grade: ${LV[S.lv]}. Mode: ${S.modeLabel}. Conservative standard: ${S.strict?"ON":"OFF"}.
+STRICT RULES:
+1) NEVER compute an arithmetic average of per-item ratings and NEVER let a single strong answer pull up the whole exam.
+2) Use concrete ACTFL criteria across IM2, IM3, IH, and AL: task fulfillment, sentence linking & paragraph development, past/present/future tense & grammar control, concrete examples/experiences, unexpected/role-play/unclassified-question coping, and sustained natural discourse. Do NOT over-rely on raw grammar error count alone; weigh communicative clarity and discourse sustainability.
+3) Ensure coherence between per-item evaluations and the holistic rating: if per-item ratings cluster around IM2/IM3 or break down on unexpected/role-play prompts, do not contradict that with an unsubstantiated IH/AL holistic rating.
+4) Conservative rule: When evidence is thin, inconsistent across time frames, or drops on unexpected/role-play prompts, rate conservatively.
+5) State confidence and uncertainty explicitly: note that this is a transcript-based evaluation (acoustic pronunciation, intonation, speaking rate, and pauses are not directly scored), note session scope/ungraded items if applicable, and explicitly note that actual OPIc prediction accuracy is not guaranteed until verified against real official OPIc results.${calCtx}
+
+Session items: ${JSON.stringify(summaryInput)}
+
+Provide in Korean:
+- est: holistic conservative OPIc rating (one of ${LV.join("|")})
+- confidence: explicit confidence level, uncertainty factors, and transcript-only limitation
+- unrehearsedCoping: performance on unexpected/unfamiliar questions, role-play tasks, and unclassified custom questions
+- consistency: cross-question consistency, time-frame control, and recurring weaknesses
+- ihBoosters: array of 1-4 concrete factors supporting IH
+- ihBlockers: array of 1-4 concrete factors limiting or preventing IH
+- rationale: objective rater rationale referencing IM2/IM3/IH/AL criteria, consistency with per-item evaluations, and why simple averaging is not used
+
+Reply with ONLY JSON:
+{"est":"one of ${LV.join("|")}","confidence":"","unrehearsedCoping":"","consistency":"","ihBoosters":[""],"ihBlockers":[""],"rationale":""}`;
+
+  try{
+    const raw=await askAI(P,true,0.15);
+    return normOverallEval(raw);
+  }catch(e){
+    return null;
+  }
+}
+
+/* Preserve Raw Answers First; Prevent Duplicate Grading Runs; Limit Concurrency */
+async function grade(forceAll=false){
+  if(S.isGrading) return;
+  S.isGrading=true;
+  try{
+    nav(0);
+    S.qs.forEach((q,i)=>{
+      const e=$("#t"+i);
+      const nextTx=e?e.value.trim():((S.ans[i]&&S.ans[i].tx)||"");
+      const prevTx=(S.ans[i]&&S.ans[i].tx)||"";
+      const textChanged=nextTx!==prevTx;
+      S.ans[i]=Object.assign(S.ans[i]||{},{tx:nextTx});
+      if(forceAll || textChanged){
+        S.fb[i]=null;
+        S.fbTx[i]="";
+        S.fbStatus[i]=nextTx?"ungraded":"pending";
+      }else if(!S.fbStatus[i]){
+        S.fbStatus[i]=(S.fb[i]&&S.fb[i].est)?"done":(nextTx?"ungraded":"pending");
+      }
+    });
+
+    if(S.key){
+      const needStt=S.qs.map((q,i)=>i).filter(i=>!S.ans[i].tx && S.ans[i].blob && S.ans[i].blob.size>500);
+      if(needStt.length){
+        $("#app").innerHTML=`<div class="card"><b>녹음 파일에서 누락된 음성 인식 중…</b><div class="mu">${needStt.length}개 문항 변환 중</div></div>`;
+        for(const i of needStt){
+          const sttRes=await transcribeBlob(S.ans[i].blob);
+          if(sttRes.text){
+            S.ans[i].tx=sttRes.text;
+            S.fbStatus[i]="ungraded";
+          }
+        }
+      }
+    }
+
+    S.items=S.qs.map((q,i)=>{
+      const hasDone=!!(S.fb[i] && S.fb[i].est && S.fbTx[i]===S.ans[i].tx && !forceAll);
+      return {
+        n:q.n,t:q.t,topic:q.topic,isSurvey:q.isSurvey===undefined?true:q.isSurvey,angle:q.angle||"",q:q.q,
+        tx:S.ans[i].tx,sec:S.ans[i].sec||0,url:S.ans[i].url,
+        res:hasDone?S.fb[i]:null,
+        gradingStatus:hasDone?"done":(S.ans[i].tx.trim()?(S.fbStatus[i]||"ungraded"):"pending"),
+        errMsg:hasDone?"":((S.items[i]&&S.items[i].errMsg)||"")
+      };
+    });
+    saveDraft();
+
+    if(!S.key){
+      S.items.forEach(x=>{
+        if(x.tx.trim() && x.gradingStatus!=="done"){
+          x.gradingStatus="failed";
+          x.errMsg="Gemini API 키 미설정";
+        }
+      });
+      const histRecord={
+        ts:Date.now(),lv:S.lv,strict:S.strict,kind:S.examKind,modeLabel:S.modeLabel,drillKey:S.drillKey||"",
+        overallEval:S.overallEval||null,
+        items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,isSurvey:x.isSurvey,angle:x.angle||"",q:x.q,tx:x.tx,res:x.res,gradingStatus:x.gradingStatus,errMsg:x.errMsg||""}))
+      };
+      S.hist.push(histRecord);
+      store();
+      clearDraft();
+      report("Gemini API 키가 설정되지 않아 AI 채점을 건너뛰었습니다. 원본 답변은 모두 보존되었으며, API 키 등록 후 개별 문항 재채점을 진행할 수 있습니다.", S.strict);
+      return;
+    }
+
+    const todoItems=S.items.filter(x=>x.tx.trim().length>0 && x.gradingStatus!=="done");
+    let doneStep=0;
+    $("#app").innerHTML=`<div class="card"><b>1차 문항별 ACTFL 4대 영역 진단 중…</b><div class="mu" id="gp">0 / ${todoItems.length} 완료 (최대 동시 ${API_MAX_CONCURRENT}개 · 세마포어 간격 제어 적용 중)</div></div>`;
+
+    for(let i=0;i<todoItems.length;i+=API_MAX_CONCURRENT){
+      await Promise.allSettled(todoItems.slice(i,i+API_MAX_CONCURRENT).map(async it=>{
+        const k=S.qs.findIndex(q=>q.n===it.n);
+        if(k>=0 && S.gradingInFlight.has(k)) return;
+        if(k>=0) S.gradingInFlight.add(k);
+        try{
+          it.gradingStatus="grading";
+          if(k>=0) S.fbStatus[k]="grading";
+          const rObj=await one(it, it.tx);
+          if(rObj && rObj.fb){
+            it.res=rObj.fb;
+            it.gradingStatus="done";
+            it.errMsg="";
+            if(k>=0){S.fb[k]=rObj.fb;S.fbTx[k]=it.tx;S.fbStatus[k]="done"}
+          }else{
+            it.res=null;
+            it.gradingStatus="failed";
+            it.errMsg=rObj?.err||"1차 진단 실패";
+            if(k>=0){S.fb[k]=null;S.fbStatus[k]="failed"}
+          }
+          saveDraft();
+          doneStep++;
+          const g=$("#gp");if(g)g.textContent=doneStep+" / "+todoItems.length+" 완료";
+        }finally{
+          if(k>=0) S.gradingInFlight.delete(k);
+        }
+      }));
+    }
+
+    $("#app").innerHTML=`<div class="card"><b>2차 보수적 전체 종합 판정 중…</b><div class="mu">4대 영역 일관성, 롤플레이·돌발 대응력, 불확실성을 종합 검토하고 있습니다.</div></div>`;
+    S.overallEval=await overallExam(S.items);
+
+    let autoSaved=0,skippedAsset=0;
+    S.items.forEach(it=>{
+      if(it.res){
+        const rSave=pushMasterItem(it,true);
+        if(rSave.saved) autoSaved++;
+        else if(rSave.reason!=="이미 저장됨") skippedAsset++;
+      }
+    });
+    if(autoSaved>0) svM();
+
+    const failedCount=S.items.filter(x=>x.tx.trim() && x.gradingStatus==="failed").length;
+    const histRecord={
+      ts:Date.now(),lv:S.lv,strict:S.strict,kind:S.examKind,modeLabel:S.modeLabel,drillKey:S.drillKey||"",
+      overallEval:S.overallEval,
+      items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,isSurvey:x.isSurvey,angle:x.angle||"",q:x.q,tx:x.tx,res:x.res,gradingStatus:x.gradingStatus,errMsg:x.errMsg||""}))
+    };
+    S.hist.push(histRecord);
+    store();
+    clearDraft();
+
+    let statusNote="";
+    if(autoSaved>0) statusNote+=`소재 적합 기준을 통과한 답변 ${autoSaved}개가 '정리본' 탭에 자동 저장되었습니다. `;
+    if(skippedAsset>0) statusNote+=`(답변 ${skippedAsset}개는 재활용성·구체성·과제충족 기준 미충족으로 자동 저장 제외됨) `;
+    if(failedCount>0) statusNote+=`⚠️ ${failedCount}개 문항 채점에 실패했습니다. 원본 답변은 보존되어 있으니 해당 문항의 '이 문항만 재채점' 버튼으로 다시 시도해 주세요.`;
+    report(statusNote.trim(), S.strict);
+  }finally{
+    S.isGrading=false;
+  }
+}
+
+/* Individual Item Retry Without Resetting Other Completed Items */
+async function retryItem(idx){
+  const it=S.items[idx];
+  if(!it)return;
+  if(S.gradingInFlight.has(idx)) return;
+  if(!S.key){alert("홈 화면에서 Gemini API 키를 먼저 등록해 주세요.");return}
+  if(!it.tx||!it.tx.trim()){alert("채점할 원본 답변 텍스트가 없습니다.");return}
+  S.gradingInFlight.add(idx);
+  const btn=$("#retry_btn_"+idx);
+  if(btn){btn.disabled=true;btn.textContent="재채점 중…"}
+  it.gradingStatus="grading";
+  S.fbStatus[idx]="grading";
+
+  try{
+    const rObj=await one(it, it.tx.trim());
+    if(rObj && rObj.fb){
+      it.res=rObj.fb;
+      it.gradingStatus="done";
+      it.errMsg="";
+      S.fb[idx]=rObj.fb;
+      S.fbTx[idx]=it.tx.trim();
+      S.fbStatus[idx]="done";
+      if(pushMasterItem(it,true).saved) svM();
+      S.overallEval=await overallExam(S.items);
+      const lastH=S.hist[S.hist.length-1];
+      if(lastH && lastH.items && lastH.items[idx]){
+        lastH.items[idx].res=it.res;
+        lastH.items[idx].gradingStatus="done";
+        lastH.items[idx].errMsg="";
+        lastH.overallEval=S.overallEval;
+        store();
+      }
+      report(`✓ Q${it.n} 개별 재채점 및 2차 종합 판정이 반영되었습니다.`, S.strict);
+    }else{
+      it.res=null;
+      it.gradingStatus="failed";
+      it.errMsg=rObj?.err||"재채점 실패";
+      S.fb[idx]=null;
+      S.fbStatus[idx]="failed";
+      const lastH=S.hist[S.hist.length-1];
+      if(lastH && lastH.items && lastH.items[idx]){
+        lastH.items[idx].gradingStatus="failed";
+        lastH.items[idx].errMsg=it.errMsg;
+        store();
+      }
+      report(`⚠️ Q${it.n} 재채점 실패 (${it.errMsg}) · 원본 답변은 그대로 유지됩니다.`, S.strict);
+    }
+  }finally{
+    S.gradingInFlight.delete(idx);
+  }
 }
 
 /* report */
-function overall(items){
-  const v=items.filter(x=>x.res&&LV.includes(x.res.est)).map(x=>LV.indexOf(x.res.est));
-  return v.length?LV[Math.round(v.reduce((a,b)=>a+b,0)/v.length)]:"-";
-}
 function lst(a){
   return a&&a.length?a.map(x=>`<div class="fx"><div class="o">${esc(x.orig)}</div><div class="mu">↳ ${esc(x.why)}</div><div class="n">→ ${esc(x.fix)}</div></div>`).join(""):'<div class="mu">눈에 띄는 문제 없음</div>';
 }
+
+function modalityScopeCard(){
+  const calCount=S.official.length;
+  return `<div class="card">
+    <b>평가 신뢰도 · 범위 및 한계 안내</b>
+    <div class="mu" style="margin-top:4px">
+      <span class="tag">평가 영역: Global Tasks · Context/Content · Accuracy · Text Type · 낯선 질문 대응</span>
+      <span class="tag warn">${calCount?`실전 검증 기록: ${calCount}건 반영 중`:"실전 검증 데이터 없음 (예측 정확도 미보증 · 보수적 판정)"}</span>
+      <span class="tag">미반영 한계: 발음 · 억양 · 속도 · 침묵/휴지</span>
+    </div>
+    <div class="mu" style="margin-top:4px">전사 텍스트 기반 평가이므로 실제 음성의 발음·억양·속도·휴지는 직접 평가하지 않으며, 실제 OPIc 시험 성적과 비교 검증된 데이터가 쌓이기 전까지 등급 예측 정확도를 보장하지 않습니다.</div>
+  </div>`;
+}
+
+function nextActionFromReportCard(){
+  const weaks=extractWeaknesses();
+  const focusKey=S.drillKey || (weaks.find(w=>w.score>0)||weaks[0]).key;
+  const meta=WEAK_META[focusKey]||WEAK_META.expansion;
+  const cmp=getLatestDrillComparison(S.drillKey);
+
+  const cmpHtml=cmp?`<div class="fx" style="margin-top:8px">
+    <b>📊 직전 동일 훈련 대비 재평가 비교</b>
+    <div class="mu">보수적 종합 판정: <b>${esc(cmp.prevEst)} → ${esc(cmp.currEst)}</b> · 두괄식 구조: <b>${cmp.prevStruct}% → ${cmp.currStruct}%</b> · 시제 오류: <b>${cmp.prevTense}회 → ${cmp.currTense}회</b></div>
+  </div>`:"";
+
+  return `<div class="card" style="border-color:var(--ac)">
+    <b>🎯 다음 취약점 훈련 & 재평가</b>
+    <div class="mu" style="margin-top:4px">추천 훈련: <b>${esc(meta.label)}</b> — ${esc(meta.desc)}</div>
+    ${cmpHtml}
+    <div class="row no-print" style="margin-top:8px">
+      <button class="b p" onclick="startWeakDrill('${focusKey}',false)">${esc(meta.label)} 시작</button>
+      <button class="b" onclick="startWeakDrill('${focusKey}',true)">↻ 새 질문으로 재평가</button>
+      <button class="b" onclick="testMenu()">전체 훈련 메뉴</button>
+    </div>
+  </div>`;
+}
+
+function overallEvalCard(ev, items){
+  const badge=overallBadgeText(ev, items);
+  if(!ev){
+    return `<div class="card">
+      <div class="mu">목표 ${LV[S.lv]} · 2차 전체 종합 판정 (단순 평균 미사용)</div>
+      <div style="font-size:30px;font-weight:800">${esc(badge)}</div>
+      <div class="mu">2차 종합 판정 데이터가 없습니다(API 미설정, 응답 검증 실패 또는 무응답).</div>
+    </div>`;
+  }
+  return `<div class="card" style="border-color:${isIHPlus(ev.est)?"var(--ok)":"var(--wn)"}">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <div class="mu">목표 ${LV[S.lv]} · 2차 전체 종합 판정 (단순 평균 배제 · 보수적 기준)</div>
+        <div style="font-size:30px;font-weight:800">${esc(ev.est)}</div>
+      </div>
+      <span class="tag warn">${esc(ev.confidence||"전사 텍스트 기준")}</span>
+    </div>
+    ${ev.unrehearsedCoping?`<div style="margin-top:8px"><b>낯선 질문(돌발·비서베이)·롤플레이·미분류 문항 대응</b><p style="margin:4px 0">${esc(ev.unrehearsedCoping)}</p></div>`:""}
+    ${ev.consistency?`<div style="margin-top:8px"><b>전체 수행 일관성 및 반복 약점</b><p style="margin:4px 0">${esc(ev.consistency)}</p></div>`:""}
+    ${ev.ihBoosters.length?`<div style="margin-top:8px"><b>IH 판정을 뒷받침하는 근거</b><ul class="tight">${ev.ihBoosters.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+    ${ev.ihBlockers.length?`<div style="margin-top:8px"><b>IH 판정을 제한하는 핵심 요소</b><ul class="tight">${ev.ihBlockers.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+    ${ev.rationale?`<div style="margin-top:8px"><b>종합 판정 근거 및 확신도·불확실성</b><p class="mu" style="margin:4px 0">${esc(ev.rationale)}</p></div>`:""}
+  </div>`;
+}
+
 function card(it, idx){
   const g=it.res;
-  if(!g)return `<div class="card"><b>Q${it.n}</b> <span class="mu">${it.tx?"채점 결과 없음":"무응답"}</span>${it.tx?`<p>${esc(it.tx)}</p>`:""}</div>`;
+  if(!g){
+    const canRetry=!!(it.tx && it.tx.trim());
+    const stLabel=it.gradingStatus==="failed"?"채점 실패":canRetry?"미채점":"무응답";
+    return `<div class="card"><b>Q${it.n}</b> <span class="tag">${famLabel(it)}</span><span class="tag ${it.gradingStatus==="failed"?"strict":"warn"}">${stLabel}</span>
+      <div class="mu" style="margin-top:4px">${esc(it.q)}</div>
+      ${it.errMsg?`<div class="err" style="margin-top:4px">원인 및 복구: ${esc(it.errMsg)}</div>`:""}
+      ${it.tx?`<div style="margin-top:6px"><b>보존된 원본 답변:</b><p style="margin:4px 0">${esc(it.tx)}</p></div>`:""}
+      ${canRetry?`<div class="row no-print"><button class="b p" id="retry_btn_${idx}" onclick="retryItem(${idx})">↻ 이 문항만 재채점</button></div>`:""}
+    </div>`;
+  }
   const ih=isIHPlus(g.est);
-  return `<div class="card" style="${ih?"border-color:var(--ok)":""}"><b>Q${it.n}</b> <span class="tag">${tyTag(it.t)}</span><span class="tag ${ih?"ih":""}">추정 ${esc(g.est)}${ih?" ★완성":""}</span><div class="mu">${esc(it.q)}</div>
-  ${it.url?`<audio controls src="${it.url}" style="width:100%;margin:6px 0"></audio>`:""}<b>내 답변</b><p>${esc(it.tx)}</p><b>두괄식 구조</b><div>${stc(g)}</div>
-  <b>문법 오류</b> <span class="mu">원문 → 문제점 → 수정</span>${lst(g.grammar)}<b>표현의 자연스러움</b>${lst(g.natural)}
-  <b>유창성</b><p>${esc(g.fluency)}</p><b>답변 구성</b><p>${esc(g.structure)}</p><b>${LV[S.lv]} 적합도</b><p>${esc(g.fit)}</p>
-  <b>익혀 쓸 표현</b><ul>${(g.phrases||[]).map(p=>`<li>${esc(p)} <button class="chip no-print" data-p="${esc(p)}" onclick="addEx(this.dataset.p);this.textContent='저장됨'">저장</button></li>`).join("")}</ul>
-  <div class="row no-print"><button class="b" onclick="sendToMaster(${idx})">📑 정리본으로 보내기</button></div></div>`;
+  const vCheck=evaluateAssetEligibility(it);
+  const diffs=buildSentenceDiffs(it.tx,g);
+  return `<div class="card" style="${ih?"border-color:var(--ok)":""}">
+    <b>Q${it.n}</b> <span class="tag">${famLabel(it)}</span><span class="tag">${tyTag(it.t)}</span><span class="tag ${ih?"ih":""}">문항 수준 ${esc(g.est)}</span><span class="tag ${vCheck.ok?"ih":"warn"}">${vCheck.ok?"소재 적합":"검토 필요"}</span>
+    <div class="mu">${esc(it.q)}</div>
+    ${it.url?`<audio controls src="${it.url}" style="width:100%;margin:6px 0"></audio>`:""}
+    <b>내 답변 (전사)</b><p>${esc(it.tx)}</p>
+    <div class="rubric-grid">
+      <div class="rubric-box"><b>1. Global Tasks (과제 수행)</b><div class="mu">${esc(g.globalTasks||"-")}</div></div>
+      <div class="rubric-box"><b>2. Context / Content</b><div class="mu">${esc(g.contextContent||"-")}</div></div>
+      <div class="rubric-box"><b>3. Accuracy / Comprehensibility</b><div class="mu">${esc(g.accuracyNote||"-")}</div></div>
+      <div class="rubric-box"><b>4. Text Type (담화 구성)</b><div class="mu">${esc(g.textType||"-")}</div></div>
+    </div>
+    ${g.unrehearsedControl?`<div class="mu" style="margin-bottom:6px"><b>낯선 질문 대응력:</b> ${esc(g.unrehearsedControl)}</div>`:""}
+    <b>두괄식 구조</b><div>${stc(g)}</div>
+    ${diffs.length?`<details open><summary><b>원문 의미 보존 문장별 교정 비교</b></summary>
+      ${diffs.map((d,si)=>`<div class="sdiff">
+        <div class="mu">문장 ${si+1} · ${d.changed?'<b style="color:var(--ok)">부분 교정됨</b>':'원문 유지'} (${esc(d.why)})</div>
+        ${d.changed?`<div class="o">원문: ${esc(d.orig)}</div><div class="n">교정: ${esc(d.fix)}</div>`:`<div>${esc(d.orig)}</div>`}
+      </div>`).join("")}
+    </details>`:""}
+    <b>문법 오류</b> <span class="mu">원문 → 문제점 → 수정</span>${lst(g.grammar)}
+    <b>표현의 자연스러움</b>${lst(g.natural)}
+    <b>${LV[S.lv]} 기준 종합 진단</b><p>${esc(g.fit)}</p>
+    <b>익혀 쓸 표현</b><ul>${(g.phrases||[]).map(p=>`<li>${esc(p)} <button class="chip no-print" data-p="${esc(p)}" onclick="addEx(this.dataset.p);this.textContent='저장됨'">저장</button></li>`).join("")}</ul>
+    <div class="row no-print"><button class="b" onclick="sendToMaster(${idx})">📑 정리본으로 보내기</button></div>
+  </div>`;
 }
+
 function report(note, wasStrict=S.strict){
   nav("noteMenu");
   const it=S.items,cats={};
   it.forEach(x=>x.res&&(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1));
   const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(e=>`${CATKR[e[0]]||e[0]} ${e[1]}회`).join(" · ");
-  $("#app").innerHTML=`<h1>채점 리포트 <span class="tag">${esc(S.modeLabel)}</span> ${wasStrict?`<span class="tag strict">🔥 칼채점 적용</span>`:""}</h1><div class="card"><div class="mu">목표 ${LV[S.lv]} · AI 문항 평균 참고 등급</div><div style="font-size:30px;font-weight:800">${overall(it)}</div>
-  ${cs?`<div class="mu">반복 오류: ${cs}</div>`:""}
-  ${note?`<p style="color:var(--ok);font-weight:600">${esc(note)}</p>`:""}
-  <div class="row no-print">
-    <button class="b" onclick="exportReportDoc()">📄 Word(.doc)</button>
-    <button class="b" onclick="window.print()">🖨 PDF 저장</button>
-    <button class="b" onclick="shareReport()">🔗 공유</button>
-    <button class="b" onclick="navigator.clipboard&&navigator.clipboard.writeText(S.items.map(x=>'Q'+x.n+' '+x.q+'\\n'+x.tx).join('\\n\\n')).then(()=>alert('전체 질문과 답변이 복사되었습니다.'))">원문 복사</button>
-    <button class="b" onclick="masters()">📑 정리본 탭</button>
+  const fbBanner=S.usedFallback?`<div class="card" style="border-color:var(--wn)"><span class="tag warn">기본 대체 질문</span> <span class="mu">${esc(S.fallbackReason||"AI 질문 생성 실패로 기본 질문이 출제되었습니다.")}</span></div>`:"";
+
+  $("#app").innerHTML=`<h1>채점 리포트 <span class="tag">${esc(S.modeLabel)}</span> ${wasStrict?`<span class="tag strict">보수적기준</span>`:""}</h1>
+  ${fbBanner}
+  ${overallEvalCard(S.overallEval, it)}
+  ${modalityScopeCard()}
+  ${nextActionFromReportCard()}
+  <div class="card">
+    ${cs?`<div class="mu">반복 문법 오류: ${cs}</div>`:`<div class="mu">문항별 상세 1차 진단 목록 (ACTFL 4대 영역)</div>`}
+    ${note?`<p style="color:${note.includes("⚠️")?"var(--bad)":"var(--ok)"};font-weight:600">${esc(note)}</p>`:""}
+    <div class="row no-print">
+      <button class="b" onclick="exportReportDoc()">📄 Word(.doc)</button>
+      <button class="b" onclick="window.print()">🖨 PDF 저장</button>
+      <button class="b" onclick="shareReport()">🔗 공유</button>
+      <button class="b" onclick="navigator.clipboard&&navigator.clipboard.writeText(S.items.map(x=>'Q'+x.n+' '+x.q+'\\n'+x.tx).join('\\n\\n')).then(()=>alert('전체 질문과 답변이 복사되었습니다.'))">원문 복사</button>
+      <button class="b" onclick="masters()">📑 정리본 탭</button>
+    </div>
   </div>
-  <div class="mu">AI 텍스트 분석 기반 참고 지표입니다(발음·억양 미반영).</div></div>${it.map((x,idx)=>card(x,idx)).join("")}
+  ${it.map((x,idx)=>card(x,idx)).join("")}
   <div class="row no-print"><button class="b p" onclick="home()">홈으로</button><button class="b" onclick="noteMenu('history')">시험 기록 목록</button></div>`;
 }
 
-/* stories & episode mining helpers */
+/* stories & reusable material mining helpers */
 async function mineStories(){
   if(!S.key){alert("홈 화면에서 Gemini API 키를 먼저 등록해 주세요.");return}
   const pool=[];
-  S.hist.forEach(h=>h.items.forEach(x=>{
+  S.hist.forEach(h=>(h.items||[]).forEach(x=>{
     if(x.tx && x.tx.trim().split(/\s+/).length>=12){
       pool.push({q:x.q,a:x.tx.trim()});
     }
   }));
-  if(!pool.length){alert("분석할 만한 충분한 길이의 시험 답변 기록이 아직 없습니다.");return}
+  if(!pool.length){alert("분석할 만한 시험 답변 기록이 아직 없습니다.");return}
   const btn=$("#minebtn");if(btn){btn.disabled=true;btn.textContent="분석 중…"}
   try{
-    const P=`You are an OPIc speaking coach (target grade ${LV[S.lv]}). Review the test taker's past exam answers below and find 1 to 3 concrete personal episodes or routines that can be reused as "all-purpose stories" across multiple OPIc topics (e.g., home/family, park, travel, health, unexpected problem, technology).
-For each episode:
-- Keep the test taker's real experience/facts, lightly polishing grammar into natural spoken English (${LV[S.lv]} level) structured as: conclusion/opinion -> reason -> experience -> closing.
-- Explain in Korean which OPIc topics it can be reused for.
+    const P=`You are an OPIc speaking coach (target grade ${LV[S.lv]}). Review the test taker's past exam answers below and extract 1 to 3 concrete personal experiences or routines with high reusability across multiple OPIc topics, strong concreteness, clear sentence structure, and ease of speaking. Do NOT select answers solely because they are long or rated high.
+For each material:
+- Preserve the test taker's real experience/facts while lightly polishing grammar into natural spoken English.
+- Specify which OPIc topics can reuse it.
 Answers: ${JSON.stringify(pool.slice(-30))}
 Reply with ONLY JSON array: [{"title":"Korean title","topics":"Korean list of reusable OPIc topics","keywords":"comma-separated English keywords","story":"Polished English reusable story"}]`;
-    const res=await askAI(P,true);
+    const res=await askAI(P,true,0.35);
     if(Array.isArray(res)&&res.length){
-      S.mined=res.map(x=>({
-        title:String(x.title||"추천 에피소드"),
-        topics:String(x.topics||""),
-        keywords:String(x.keywords||""),
-        story:String(x.story||"")
+      S.mined=res.filter(x=>x&&typeof x==="object"&&(isNonEmptyStr(x.title)||isNonEmptyStr(x.story))).map(x=>({
+        title:String(x.title||"추천 소재").trim(),
+        topics:String(x.topics||"").trim(),
+        keywords:String(x.keywords||"").trim(),
+        story:String(x.story||"").trim()
       }));
-      noteMenu("stories");
+      if(S.mined.length) noteMenu("stories");
+      else alert("유효한 재활용 소재를 찾지 못했습니다.");
     }else{
-      alert("공용으로 쓸 만한 구체적 에피소드를 찾지 못했습니다. 조금 더 길게 답변한 뒤 다시 시도해 보세요.");
+      alert("재활용 가능한 구체적 소재를 찾지 못했습니다.");
     }
   }catch(e){
-    alert("분석에 실패했습니다. API 키나 네트워크를 확인해 주세요.");
+    alert("분석에 실패했습니다: "+(e&&e.message?e.message:"API 키나 네트워크를 확인해 주세요."));
   }finally{
-    if(btn){btn.disabled=false;btn.textContent="✨ 에피소드 추출"}
+    if(btn){btn.disabled=false;btn.textContent="✨ 소재 추출"}
   }
 }
 
 function saveMined(idx){
   const m=S.mined[idx];if(!m)return;
-  S.notes.unshift({t:`${m.title} (${m.topics})`,k:m.keywords,f:m.story});
+  const title=($("#mine_t_"+idx)?.value||m.title).trim()||"추천 소재";
+  const topics=($("#mine_tp_"+idx)?.value||m.topics).trim();
+  const story=($("#mine_s_"+idx)?.value||m.story).trim();
+  S.notes.unshift({id:Date.now()+"_"+idx,t:topics?`${title} (${topics})`:title,k:m.keywords,f:story});
   S.mined.splice(idx,1);
   svN();noteMenu("stories");
 }
 
-function addNote(){const t=$("#nt").value.trim(),k=$("#nk").value.trim(),f=$("#nf").value.trim();if(!t&&!k&&!f)return;S.notes.unshift({t:t||"제목 없음",k,f});svN();noteMenu("stories")}
+function addNote(){const t=$("#nt").value.trim(),k=$("#nk").value.trim(),f=$("#nf").value.trim();if(!t&&!k&&!f)return;S.notes.unshift({id:Date.now()+"_"+Math.random().toString(36).slice(2,5),t:t||"제목 없음",k,f});svN();noteMenu("stories")}
 function delNote(i){S.notes.splice(i,1);svN();noteMenu("stories")}
 async function fbNote(i){
   const n=S.notes[i],e=$("#nf"+i);
@@ -1529,13 +2990,18 @@ async function fbNote(i){
   e.textContent="분석 중…";
   try{
     const strictNote=S.strict?`Be strictly critical like a senior ACTFL rater for ${LV[S.lv]}: point out every tense slip, weak connector, or vague detail.`:"";
-    const raw=await askAI(`You are an English speaking coach for an OPIc test taker (target ${LV[S.lv]}). ${strictNote} Check this story: ${n.f}\nKeywords: ${n.k}\nPoint out grammar mistakes and unnatural expressions in the sentences actually written. Never rewrite the whole story. Check whether it follows: conclusion/opinion -> reason -> experience -> closing. Explanations in Korean. Reply with ONLY JSON: {"grammar":[{"orig":"","cat":"other","why":"","fix":""}],"natural":[{"orig":"","why":"","fix":""}],"fluency":"short comment","struct":{"conclusion":true,"reason":true,"experience":true,"closing":true,"note":""}}`,true);
-    n.g=normFb(raw);svN();e.innerHTML=mini(n.g);
-  }catch(x){e.textContent="분석에 실패했어요. API 키나 네트워크를 확인하고 다시 눌러 주세요."}
+    const raw=await askAI(`You are an English speaking coach for an OPIc test taker (target ${LV[S.lv]}). ${strictNote} Check this story: ${n.f}\nKeywords: ${n.k}\nPoint out grammar mistakes and unnatural expressions in the sentences actually written. Never rewrite the whole story. Check whether it follows: conclusion/opinion -> reason -> experience -> closing. Explanations in Korean. Reply with ONLY JSON: {"grammar":[{"orig":"","cat":"other","why":"","fix":""}],"natural":[{"orig":"","why":"","fix":""}],"accuracyNote":"short comment","struct":{"conclusion":true,"reason":true,"experience":true,"closing":true,"note":""},"est":"${LV[S.lv]}"}`,true,0.2);
+    const norm=normFb(raw);
+    if(!norm){
+      e.innerHTML=`<span class="err">AI 피드백 응답 형식 검증에 실패했습니다. 다시 시도해 주세요.</span>`;
+      return;
+    }
+    n.g=norm;svN();e.innerHTML=mini(n.g);
+  }catch(x){e.textContent="분석 실패: "+(x&&x.message?x.message:"API 키나 네트워크를 확인해 주세요.")}
 }
 
-function addEx(e,m){e=(e||"").trim();if(!e)return;const idx=S.ex.findIndex(x=>x.e===e);if(idx<0)S.ex.unshift({e,m:(m||"").trim()});else if(m)S.ex[idx].m=m.trim();svE();if($("#ee"))noteMenu("expr")}
+function addEx(e,m){e=(e||"").trim();if(!e)return;const idx=S.ex.findIndex(x=>x.e===e);if(idx<0)S.ex.unshift({id:Date.now()+"_"+Math.random().toString(36).slice(2,5),e,m:(m||"").trim()});else if(m)S.ex[idx].m=m.trim();svE();if($("#ee"))noteMenu("expr")}
 
-if(S.ghToken) syncPull(true);
+if(S.ghToken) enqueueSync("pull",true);
 home();
 </script></body></html>
