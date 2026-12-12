@@ -39,6 +39,7 @@ textarea{min-height:90px}
 .group-h{font-size:16px;font-weight:700;color:var(--ac);background:var(--ac-soft);padding:8px 12px;border-radius:10px;margin:16px 0 10px;display:flex;justify-content:space-between;align-items:center}
 .subtopic-group-h{font-size:14.5px;font-weight:700;color:var(--sub);background:var(--sub-soft);border-left:3px solid var(--sub);padding:6px 10px;border-radius:8px;margin:12px 0 8px;display:flex;justify-content:space-between;align-items:center}
 .up-box{background:var(--bg);border:1px solid var(--bd);border-left:3px solid var(--sub);border-radius:10px;padding:10px 12px;margin-top:8px}
+.meta-strip{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px}
 
 .acc-card{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:14px;margin-bottom:14px;overflow:hidden}
 .acc-head{width:100%;border:0;background:transparent;padding:14px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -55,6 +56,8 @@ textarea{min-height:90px}
 .sample-box{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13.5px}
 .chk-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg);margin-top:6px;cursor:pointer;font-size:14px}
 .chk-item input{width:auto;margin-top:3px;accent-color:var(--ac)}
+.growth-row{margin-top:10px}
+.growth-head{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:3px}
 details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
 @media print{
   body{background:#fff;color:#000}
@@ -116,6 +119,14 @@ const POOL_KR={
   "restaurants":"식당 (restaurants)","TV":"TV 프로그램 (TV)"
 };
 const CATKR={tense:"시제",article:"관사",number:"단수·복수",preposition:"전치사","be-verb":"be동사",other:"기타"};
+const CAT_DESC={
+  tense:"과거·현재·미래 시제 불일치나 시점 전환 오류",
+  article:"a/an/the 관사 누락 또는 오용",
+  number:"단수/복수 명사 형태 오류 및 수 일치 문제",
+  preposition:"in/on/at/to/for 등 전치사 선택 오류",
+  "be-verb":"am/is/are/was/were 누락 또는 형태 오류",
+  other:"어순, 대명사, 접속사, 형용사/부사 혼동 등 그 밖의 문법 오류"
+};
 
 const SURVEY_KEYS=new Set([...HOME_SURVEY,...ALL_ACTS,...HOME_SURVEY.map(toEn),...ALL_ACTS.map(toEn)]);
 const UNEXP_KEYS=new Set([...POOL,...Object.values(POOL_KR)]);
@@ -172,8 +183,8 @@ function effectiveTopic(m){
 }
 
 function masterGroup(m){
-  if(m.group) return m.group;
-  if(m.shared || m.topic==="공용 스크립트") return "shared";
+  if(m.group && ["survey","rp","unexp"].includes(m.group)) return m.group;
+  if(m.group==="shared" || m.shared || m.topic==="공용 스크립트") return "shared";
   if([5,6,7,8].includes(m.t)) return "rp";
   const tp=effectiveTopic(m);
   if(SURVEY_KEYS.has(tp)) return "survey";
@@ -182,7 +193,27 @@ function masterGroup(m){
 }
 
 function isSharedOk(m){
-  return !!(m.shared || masterGroup(m)==="shared");
+  return !!(m.shared || m.group==="shared" || masterGroup(m)==="shared");
+}
+
+function extractScriptKeywords(m){
+  const text=`${m.polished||""} ${m.orig||""} ${m.q||""}`;
+  const matched=[];
+  for(const [label,re] of TOPIC_KEYWORDS){
+    const mMatch=text.match(re);
+    if(mMatch) matched.push(`${topicLabel(label)} (${mMatch[0]})`);
+  }
+  const tokens=(m.polished||m.orig||"").toLowerCase().match(/\b[a-z]{5,}\b/g)||[];
+  const stop=new Set(["about","there","their","which","would","could","should","really","because","usually","something","people","going","having","when","where","what"]);
+  const freq={};
+  tokens.forEach(w=>{if(!stop.has(w)) freq[w]=(freq[w]||0)+1});
+  const topWords=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+  const phrases=(m.phrases||[]).slice(0,2);
+  const relatedTopics=[...new Set([topicLabel(effectiveTopic(m)), ...matched.map(x=>x.split(" (")[0])])].slice(0,4);
+  return {
+    relatedTopics,
+    keywords:[...topWords, ...phrases].slice(0,6)
+  };
 }
 
 const FINAL_MATERIA=[
@@ -369,6 +400,8 @@ const FILLERS=[
 ];
 
 const FINAL_CHECKS=[
+  "시험 시간 입실 가능 시간 보다 10분 일찍 도착하기",
+  "신분증 챙기기",
   "마이크 입력 음량과 이어폰/스피커 출력 소리를 확인했다",
   "질문 시점(현재 루틴 vs 과거 경험 vs 비교/이슈)에 맞춰 동사 시제를 전환할 준비가 됐다",
   "답변 길이 50초~1분 30초 목표와 '결론 → 이유 → 경험 → 마무리' 흐름 및 시작/마무리 필러를 떠올렸다"
@@ -404,20 +437,21 @@ const S={
   syncMsg:"",
   customTxt:localStorage.getItem("opic_custom_v1")||"",
   strict:localStorage.getItem("opic_strict_v1")==="1",
-  playMode:localStorage.getItem("opic_play_mode")||"real", // "real" | "study"
+  playMode:localStorage.getItem("opic_play_mode")||"real",
   ttsVol:parseFloat(localStorage.getItem("opic_tts_vol")||"1"),
   lv:7,prev:-1,
   picks:["영화 보기","공원 가기","콘서트 가기","음악 감상하기","조깅","걷기","집에서 보내는 휴가","국내여행","해외여행"],
   fSurvey:"RANDOM",fRp:"RANDOM",fUnexp:"RANDOM",
   noteTab:"growth",
+  showOtherDesc:false,
   finalFilter:"ALL",
-  finalOpen:{alert:false,check:false,drill:false,survey:false,rp:false,unexp:false,fillers:false},
+  finalOpen:{check:false,drill:false,survey:false,rp:false,unexp:false,fillers:false},
   finalChecks:Array(FINAL_CHECKS.length).fill(false),
   drill:{mode:"question",sec:60,total:60,running:false,iv:0,qIdx:0,filler:ALL_FILLER_ITEMS[0],kw:DRILL_KEYWORDS[0]},
   qs:[],i:0,ans:[],ph:0,sec:0,tx:"",interim:"",srStatus:"",show:false,rp:false,modeLabel:"AI 생성 모의고사",examKind:"full",
   hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
-  masters:loadArr("opic_masters_v1"),mFilter:"ALL",editingMasterId:"",masterUpgradeBusy:"",
+  masters:loadArr("opic_masters_v1"),mFilter:"ALL",surveyTopicFilter:"ALL",editingMasterId:"",masterUpgradeBusy:"",
   mined:[],
   rpUntil:Infinity,pz:0,finishing:false,urls:[],
   micTest:{active:false,stream:null,ctx:null,raf:0,mr:null,chunks:[],url:"",msg:""}
@@ -535,7 +569,7 @@ const store=()=>{
 const svN=()=>{try{localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}catch(e){};syncPush()};
 const svE=()=>{try{localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}catch(e){};syncPush()};
 const svM=()=>{try{localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}catch(e){};syncPush()};
-const svKey=v=>{S.key=v.trim();try{localStorage.setItem("opic_gemini_key",S.key)}catch(e){}};
+const svKey=v=>{S.key=(v||"").trim();try{localStorage.setItem("opic_gemini_key",S.key)}catch(e){}};
 const svCustom=v=>{S.customTxt=v;try{localStorage.setItem("opic_custom_v1",v)}catch(e){}};
 function togStrict(renderFn){
   S.strict=!S.strict;
@@ -727,7 +761,7 @@ async function syncPull(silent=false){
       if(typeof d.customTxt==="string"){S.customTxt=d.customTxt;localStorage.setItem("opic_custom_v1",S.customTxt)}
     }
     S.syncMsg="최신 데이터 동기화됨 ("+new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+")";
-    if(!silent){home();alert("클라우드에서 기록·정리본·이야기·표현을 불러왔습니다.")}
+    if(!silent){home();alert("클라우드에서 기록·스크립트·이야기·표현을 불러왔습니다.")}
   }catch(e){
     S.syncMsg="불러오기 오류: "+e.message;
     if(!silent) alert(S.syncMsg);
@@ -736,10 +770,10 @@ async function syncPull(silent=false){
 }
 
 function svGhToken(v){
-  S.ghToken=v.trim();S.gistId="";
+  S.ghToken=(v||"").trim();S.gistId="";
   try{localStorage.setItem("opic_gh_token",S.ghToken);localStorage.removeItem("opic_gist_id")}catch(e){}
   if(S.ghToken) syncPull(false);
-  else{S.syncMsg="";home()}
+  else{S.syncMsg="";updateSyncUI()}
 }
 
 function updateSyncUI(){
@@ -768,7 +802,7 @@ async function shareBackup(){
   const fname=`opic_backup_${new Date().toISOString().slice(0,10)}.json`;
   const file=new File([jsonStr],fname,{type:"application/json"});
   if(navigator.canShare && navigator.canShare({files:[file]})){
-    try{await navigator.share({title:"OPIc 트레이너 백업 데이터",text:"OPIc 모의시험 기록·정리본·노트 백업 파일",files:[file]});return}catch(e){if(e.name==="AbortError")return}
+    try{await navigator.share({title:"OPIc 트레이너 백업 데이터",text:"OPIc 모의시험 기록·스크립트·노트 백업 파일",files:[file]});return}catch(e){if(e.name==="AbortError")return}
   }
   if(navigator.share){
     try{await navigator.share({title:"OPIc 트레이너 백업",text:jsonStr});return}catch(e){if(e.name==="AbortError")return}
@@ -849,31 +883,31 @@ async function shareReport(){
 }
 
 function exportMastersDoc(){
-  if(!S.masters.length){alert("내보낼 정리본이 없습니다.");return}
+  if(!S.masters.length){alert("내보낼 스크립트가 없습니다.");return}
   const body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 총 ${S.masters.length}개 완성 스크립트</p>`+
-    S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})${isSharedOk(m)?" [공용 가능]":""}</h2>
+    S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})${isSharedOk(m)?" [메모/공용 가능]":""}</h2>
       <p><b>Q.</b> ${esc(m.q)}</p>
       <p><b>완성 스크립트:</b><br>${esc(m.polished||m.orig)}</p>
       ${m.phrases&&m.phrases.length?`<p class="mu">핵심 표현: ${m.phrases.map(esc).join(" / ")}</p>`:""}</div>`).join("");
   const html=buildDocHtml("OPIc 주제별 완성 스크립트 정리본", body);
   const blob=new Blob(["\ufeff",html],{type:"application/msword;charset=utf-8"});
-  downloadBlob(blob, `OPIc_정리본_${new Date().toISOString().slice(0,10)}.doc`);
+  downloadBlob(blob, `OPIc_스크립트_${new Date().toISOString().slice(0,10)}.doc`);
 }
 
 async function shareMasters(){
-  if(!S.masters.length){alert("공유할 정리본이 없습니다.");return}
-  const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(effectiveTopic(m))} · ${m.est}${isSharedOk(m)?" · 공용 가능":""}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
+  if(!S.masters.length){alert("공유할 스크립트가 없습니다.");return}
+  const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(effectiveTopic(m))} · ${m.est}${isSharedOk(m)?" · 메모/공용 가능":""}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
   if(navigator.share){
     try{await navigator.share({title:"OPIc 완성 스크립트 정리본",text:txt});return}catch(e){if(e.name==="AbortError")return}
   }
   if(navigator.clipboard){
     await navigator.clipboard.writeText(txt);
-    alert("정리본 전체가 클립보드에 복사되었습니다.");
+    alert("스크립트 전체가 클립보드에 복사되었습니다.");
   }
 }
 
 function exportAllDoc(){
-  let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 시험 기록 ${S.hist.length}회 · 정리본 ${S.masters.length}개 · 이야기 ${S.notes.length}개 · 표현 ${S.ex.length}개</p>`;
+  let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 시험 기록 ${S.hist.length}회 · 스크립트 ${S.masters.length}개 · 이야기 ${S.notes.length}개 · 표현 ${S.ex.length}개</p>`;
   if(S.masters.length){
     body+=`<h1>1. 완성 스크립트 정리본</h1>`+S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})</h2><p><b>Q.</b> ${esc(m.q)}</p><p>${esc(m.polished||m.orig)}</p></div>`).join("");
   }
@@ -933,8 +967,8 @@ const nav=on=>{
   const tabs=[
     ["home","홈"],
     ["testMenu","시험"],
-    ["noteMenu","노트"],
-    ["masters",`정리본${S.masters.length?` (${S.masters.length})`:""}`],
+    ["noteMenu","기록"],
+    ["masters","스크립트"],
     ["finalTab","최종"]
   ];
   $("#nav").innerHTML=tabs.map(a=>`<button class="chip ${on===a[0]?"on":""}" onclick="${a[0]}()">${a[1]}</button>`).join("");
@@ -954,7 +988,33 @@ function modeButtonsHtml(renderFn){
   </div>`;
 }
 
-/* Home Screen */
+function buildCurrentStatusCard(){
+  const cats={};
+  S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{if(g.cat)cats[g.cat]=(cats[g.cat]||0)+1})}));
+  const topWeak=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,2);
+  const weakText=topWeak.length
+    ?topWeak.map(([k,c])=>`${CATKR[k]||k} (${c}회)`).join(", ")
+    :"누적 오류 데이터 없음";
+
+  const masterTopics=[...new Set(S.masters.map(m=>effectiveTopic(m)))].slice(0,6);
+  const weaponText=masterTopics.length
+    ?masterTopics.map(t=>topicLabel(t)).join(" · ")
+    :"아직 완성 스크립트 없음";
+
+  const recent=S.hist.slice(-5);
+  const avgLv=recent.length?overall(recent.flatMap(h=>h.items||[])):"-";
+
+  return `<div class="card" style="border-color:var(--sub)">
+    <div class="row" style="justify-content:space-between">
+      <b>📊 현재 상태</b>
+      <span class="tag ih">목표 ${LV[S.lv]} · 최근 평균 ${avgLv}</span>
+    </div>
+    <div class="mu" style="margin-top:6px"><b>주의할 문법:</b> ${esc(weakText)}</div>
+    <div class="mu" style="margin-top:4px"><b>확보된 스크립트(${S.masters.length}개):</b> ${esc(weaponText)}</div>
+  </div>`;
+}
+
+/* Home Screen: Mic&Speaker -> Target/Difficulty -> Survey -> Mode -> Tab Buttons -> Current Status -> API Key & Backup/Sync */
 function home(){
   nav("home");
   const draft=loadObj("opic_draft_v1");
@@ -980,26 +1040,12 @@ function home(){
       </div>
     </div>`:""}
 
-    <div class="card" style="border-color:var(--ac)">
-      <div class="row" style="justify-content:space-between">
-        <div>
-          <b>모드 선택</b>
-          <div class="mu">${S.playMode==="study"?"학습모드: 질문 글자 기본 표시 · 여유롭게 연습":"실전모드: 실제 시험처럼 질문 글자 블러 · 실전 감각"}</div>
-        </div>
-        ${modeButtonsHtml("home")}
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="b p" style="flex:1;min-width:200px" onclick="start()">🤖 AI 생성 시험 보기 (15문항 · ${S.playMode==="study"?"학습모드":"실전모드"})</button>
-        <button class="b" onclick="testMenu()">🎯 항목별 집중 · 직접 입력</button>
-      </div>
+    <div class="card">
+      <b>🎙 마이크 & 스피커 점검</b>
+      <div id="mictest_box" style="margin-top:6px"></div>
     </div>
 
-    <div class="menu-grid">
-      <button class="menu-btn" onclick="masters()"><b>📑 정리본 (${S.masters.length})</b><span class="mu">전체/서베이(주제별)/롤플레잉/돌발/공용</span></button>
-      <button class="menu-btn" onclick="noteMenu()"><b>📓 노트 & 기록</b><span class="mu">시험 기록(${S.hist.length}) · 공용 이야기(${S.notes.length}) · 표현(${S.ex.length})</span></button>
-    </div>
-
-    <div class="card" style="margin-top:12px">
+    <div class="card">
       <b>목표 등급 & 난이도 설정</b>
       <div class="row" style="margin-top:8px">
         <div style="flex:1;min-width:140px">
@@ -1024,24 +1070,39 @@ function home(){
 
     <div class="card">
       <div class="row" style="justify-content:space-between">
-        <b>서베이 활동 선택 (${S.picks.length}개 선택 · 3개 이상 권장)</b>
+        <b>서베이 선택 (${S.picks.length}개 선택 · 3개 이상 권장)</b>
         <button class="chip" onclick="S.picks=['영화 보기','공원 가기','콘서트 가기','음악 감상하기','조깅','걷기','집에서 보내는 휴가','국내여행','해외여행'];home()">기본값 복원</button>
       </div>
       ${actButtons}
-      <div class="row" style="margin-top:12px">
-        <button class="b p" onclick="start()">🤖 서베이 반영 AI 생성 시험 보기</button>
+    </div>
+
+    <div class="card" style="border-color:var(--ac)">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <b>모드 선택</b>
+          <div class="mu">${S.playMode==="study"?"학습모드: 질문 글자 기본 표시 · 여유롭게 연습":"실전모드: 실제 시험처럼 질문 글자 블러 · 실전 감각"}</div>
+        </div>
+        ${modeButtonsHtml("home")}
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="b p" style="flex:1;min-width:200px" onclick="start()">🤖 AI 생성 시험 보기 (15문항 · ${S.playMode==="study"?"학습모드":"실전모드"})</button>
+        <button class="b" onclick="testMenu()">🎯 항목별 집중 · 직접 입력</button>
       </div>
     </div>
 
-    <div class="card">
-      <b>🎙 마이크 & 스피커 점검</b>
-      <div id="mictest_box" style="margin-top:6px"></div>
+    <div class="menu-grid">
+      <button class="menu-btn" onclick="testMenu()"><b>🎯 시험 메뉴</b><span class="mu">서베이 · 롤플레이 · 돌발 · 직접 입력</span></button>
+      <button class="menu-btn" onclick="noteMenu()"><b>📓 기록</b><span class="mu">시험 기록(${S.hist.length}) · 공용 이야기(${S.notes.length}) · 표현(${S.ex.length})</span></button>
+      <button class="menu-btn" onclick="masters()"><b>📑 스크립트</b><span class="mu">주제별 완성 스크립트 & 메모 모아보기</span></button>
+      <button class="menu-btn" onclick="finalTab()"><b>✅ 최종 점검</b><span class="mu">체크리스트 · 드릴 · 소재 · 필러</span></button>
     </div>
+
+    <div style="margin-top:12px">${buildCurrentStatusCard()}</div>
 
     <div class="card">
       <b>API 키 & 백업 / 동기화</b>
-      <div class="mu" style="margin-top:4px">Gemini API 키 (문제 생성·채점·음성전사·업그레이드 피드백용)</div>
-      <input type="password" value="${esc(S.key)}" placeholder="AIza..." onchange="svKey(this.value)" style="margin-top:4px">
+      <div class="mu" style="margin-top:4px">Gemini API 키 (입력 즉시 자동 저장 · 별도 저장란 없음)</div>
+      <input type="password" value="${esc(S.key)}" placeholder="AIza..." oninput="svKey(this.value)" onchange="svKey(this.value)" style="margin-top:4px">
 
       <div class="mu" style="margin-top:10px">GitHub Gist 토큰 (선택 · 동기화 상태: <span id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨":"미설정"))}</span>)</div>
       <input type="password" value="${esc(S.ghToken)}" placeholder="ghp_..." onchange="svGhToken(this.value)" style="margin-top:4px">
@@ -1119,6 +1180,84 @@ function testMenu(){
   `;
 }
 
+/* Growth & Error Analysis in 기록 탭 */
+function scoreFromEst(est){
+  const idx=LV.indexOf(est);
+  if(idx<0) return 0;
+  return Math.max(10, Math.min(100, Math.round(((idx+1)/LV.length)*100)));
+}
+
+function buildGrowthAndErrorBody(){
+  const recent5=S.hist.slice(-5);
+  const graphHtml=recent5.length?recent5.map((h,i)=>{
+    const items=h.items||[];
+    const avgLv=overall(items);
+    const pct=scoreFromEst(avgLv);
+    const num=S.hist.length-recent5.length+i+1;
+    return `<div class="growth-row">
+      <div class="growth-head">
+        <span><b>#${num} · ${esc(h.modeLabel||"모의고사")}</b> <span class="mu">(${new Date(h.ts).toLocaleDateString("ko-KR")})</span></span>
+        <span><b>${esc(avgLv)}</b> <span class="mu">(${pct}%)</span></span>
+      </div>
+      <div class="bar"><i style="width:${pct}%;background:${isIHPlus(avgLv)?"var(--ok)":"var(--ac)"}"></i></div>
+    </div>`;
+  }).join(""):`<div class="mu" style="margin-top:6px">아직 채점된 시험 기록이 없습니다.</div>`;
+
+  const cats={};
+  recent5.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{const k=g.cat||"other";cats[k]=(cats[k]||0)+1})}));
+  if(!Object.keys(cats).length){
+    S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{const k=g.cat||"other";cats[k]=(cats[k]||0)+1})}));
+  }
+  const sortedCats=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+
+  const errorHtml=sortedCats.length?sortedCats.map(([k,c])=>{
+    const isOther=k==="other";
+    return `<div style="margin-top:8px">
+      <span class="tag">${esc(CATKR[k]||k)}</span> <b>${c}회</b>
+      ${isOther?`<button class="chip" style="padding:2px 8px;font-size:12px" onclick="S.showOtherDesc=!S.showOtherDesc;noteMenu('growth')">기타 문법이란?</button>`:""}
+      <div class="mu" style="margin-top:2px">${esc(CAT_DESC[k]||CAT_DESC.other)}</div>
+      ${isOther && S.showOtherDesc?`<div class="up-box" style="margin-top:4px"><b>'기타' 문법 설명:</b> 시제·관사·단수/복수·전치사·be동사 외에 <b>어순 꼬임, 대명사 지칭 오류, 접속사/연결어 오용, 형용사·부사 혼동</b> 등 문장 구조상의 오류를 뜻합니다.</div>`:""}
+    </div>`;
+  }).join(""):`<div class="mu" style="margin-top:6px">집계된 문법 오류가 없습니다.</div>`;
+
+  const targetLv=LV[S.lv];
+  const lacks=[];
+  if(!recent5.length) lacks.push("실전 모의고사 또는 항목별 집중 시험 기록을 더 쌓아 현재 등급 기반선을 확보해야 합니다.");
+  else{
+    const curAvg=overall(recent5.flatMap(h=>h.items||[]));
+    if(curAvg!=="-" && LV.indexOf(curAvg)<S.lv){
+      lacks.push(`현재 추정 평균(${curAvg})이 목표 등급(${targetLv})보다 낮습니다. 답변 길이를 50초~1분 30초로 늘리고 시제 일관성과 연결어를 보완하세요.`);
+    }
+  }
+  if(sortedCats.length){
+    const topCat=CATKR[sortedCats[0][0]]||sortedCats[0][0];
+    lacks.push(`반복 빈도가 가장 높은 '${topCat}' 오류를 줄이는 집중 발화 연습이 필요합니다.`);
+  }
+  if(S.masters.length<5){
+    lacks.push(`완성 스크립트(${S.masters.length}개)가 아직 적습니다. 서베이·롤플레이·돌발·공용 주제를 고르게 확보해 두세요.`);
+  }
+  if(!lacks.length){
+    lacks.push(`목표 등급(${targetLv}) 기준을 향해 가고 있습니다. 돌발 이슈 질문과 롤플레이 대안 제시를 시간제한 없이 매끄럽게 연결하는 연습을 이어가세요.`);
+  }
+
+  return `
+    <div class="card">
+      <b>📈 최근 5회 이내 시험 결과 & 채점 기반 성장률</b>
+      ${graphHtml}
+    </div>
+    <div class="card">
+      <b>🔍 오류 분석</b>
+      ${errorHtml}
+    </div>
+    <div class="card" style="border-color:var(--wn)">
+      <b>🎯 현재 오픽 완성(${targetLv} 목표)에 부족한 부분</b>
+      <ul style="margin:8px 0 0;padding-left:18px">
+        ${lacks.map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}
+      </ul>
+    </div>
+  `;
+}
+
 function noteMenu(sub){
   nav("noteMenu");
   if(sub) S.noteTab=sub;
@@ -1154,10 +1293,13 @@ function noteMenu(sub){
         <p style="margin:6px 0">${esc(m.story)}</p>
         <div class="row"><button class="b p" onclick="saveMined(${idx})">공용 이야기에 저장</button><button class="b" onclick="S.mined.splice(${idx},1);noteMenu('stories')">제외</button></div>
       </div>
-    `).join(""):`<div class="card mu">추출된 에피소드가 없습니다. 위 '에피소드 추출' 버튼을 눌러 과거 답변에서 공용 이야기를 찾아보세요.</div>`;
+    `).join(""):`<div class="card mu">추출된 에피소드가 없습니다. 위 '에피소드 추출' 버튼을 눌러 시험 기록 및 스크립트에서 공용 이야기를 찾아보세요.</div>`;
 
     body=`<div class="card">
-      <div class="row" style="justify-content:space-between"><b>공용 이야기 작성</b><button class="b" id="minebtn" onclick="mineStories()">✨ 에피소드 추출</button></div>
+      <div class="row" style="justify-content:space-between">
+        <div><b>공용 이야기 작성</b> <span class="mu">(시험 기록 + 스크립트 기반 추출)</span></div>
+        <button class="b" id="minebtn" onclick="mineStories()">✨ 에피소드 추출</button>
+      </div>
       <input id="nt" placeholder="이야기 제목 (예: 공원 산책 & 기분 전환)" style="margin-top:6px">
       <input id="nk" placeholder="핵심 영어 키워드 (예: park, fresh air, unwind)" style="margin-top:6px">
       <textarea id="nf" placeholder="영어 이야기 전체 초안을 작성하세요." style="margin-top:6px"></textarea>
@@ -1182,17 +1324,10 @@ function noteMenu(sub){
     </div>
     ${S.ex.length?S.ex.map((x,i)=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(x.e)}</b> ${x.m?`<span class="mu">- ${esc(x.m)}</span>`:""}</div><button class="b" onclick="S.ex.splice(${i},1);svE();noteMenu('expr')">삭제</button></div></div>`).join(""):`<div class="card mu">저장된 표현이 없습니다.</div>`}`;
   }else{
-    const cats={};
-    S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{if(g.cat)cats[g.cat]=(cats[g.cat]||0)+1})}));
-    const sortedCats=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
-    body=`<div class="card">
-      <b>누적 문법 오류 분포</b>
-      ${sortedCats.length?sortedCats.map(([k,c])=>`<div style="margin-top:6px"><span class="tag">${esc(CATKR[k]||k)}</span> <b>${c}회</b></div>`).join("")
-        :`<div class="mu" style="margin-top:6px">아직 누적된 문법 오류 데이터가 없습니다. 모의고사를 완료하면 여기에 집계됩니다.</div>`}
-    </div>`;
+    body=buildGrowthAndErrorBody();
   }
 
-  $("#app").innerHTML=`<h1>노트 & 기록</h1>${bar}${body}`;
+  $("#app").innerHTML=`<h1>기록</h1>${bar}${body}`;
 }
 
 function openHistReport(idx){
@@ -1339,24 +1474,25 @@ function sendToMaster(idx){
   const it=S.items[idx];if(!it)return;
   if(pushMasterItem(it,false)){
     svM();
-    alert("정리본 탭에 저장되었습니다!");
+    alert("스크립트 탭에 저장되었습니다!");
   }else{
-    alert("이미 정리본에 저장된 답변입니다.");
+    alert("이미 스크립트 탭에 저장된 답변입니다.");
   }
 }
 
 function moveMasterGroup(idx, newGroup){
   const m=S.masters[idx];if(!m)return;
-  m.group=newGroup;
   if(newGroup==="shared"){
     m.shared=true;
-    if(!m.topic || m.topic==="custom script") m.topic="공용 스크립트";
-  }else if(newGroup==="survey" && (!m.topic || m.topic==="공용 스크립트" || m.topic==="custom script")){
-    m.topic="공원 가기";
-  }else if(newGroup==="unexp" && (!m.topic || m.topic==="공용 스크립트" || m.topic==="custom script")){
-    m.topic="internet and technology";
-  }else if(newGroup==="rp" && (!m.topic || m.topic==="공용 스크립트" || m.topic==="custom script")){
-    m.topic="making appointments";
+    if(!["survey","rp","unexp"].includes(m.group)){
+      const tp=effectiveTopic(m);
+      m.group=[5,6,7,8].includes(m.t)?"rp":(SURVEY_KEYS.has(tp)?"survey":(UNEXP_KEYS.has(tp)?"unexp":"survey"));
+    }
+  }else{
+    m.group=newGroup;
+    if(newGroup==="survey" && (!m.topic || m.topic==="공용 스크립트" || m.topic==="custom script")) m.topic="공원 가기";
+    if(newGroup==="unexp" && (!m.topic || m.topic==="공용 스크립트" || m.topic==="custom script")) m.topic="internet and technology";
+    if(newGroup==="rp" && (!m.topic || m.topic==="공용 스크립트" || m.topic==="custom script")) m.topic="making appointments";
   }
   svM();
   masters();
@@ -1364,7 +1500,12 @@ function moveMasterGroup(idx, newGroup){
 
 function togMasterShared(idx){
   const m=S.masters[idx];if(!m)return;
-  m.shared=!isSharedOk(m);
+  const nextShared=!isSharedOk(m);
+  m.shared=nextShared;
+  if(!nextShared && m.group==="shared"){
+    const tp=effectiveTopic(m);
+    m.group=[5,6,7,8].includes(m.t)?"rp":(SURVEY_KEYS.has(tp)?"survey":(UNEXP_KEYS.has(tp)?"unexp":"survey"));
+  }
   svM();
   masters();
 }
@@ -1443,7 +1584,7 @@ async function runMasterFeedbackOnly(idx){
   }
 }
 
-function renderMasterCard(m){
+function renderMasterCard(m, showSharedTop=false){
   const realIdx=S.masters.indexOf(m);
   const grp=masterGroup(m);
   const sharedOk=isSharedOk(m);
@@ -1452,6 +1593,7 @@ function renderMasterCard(m){
   const scriptText=m.polished||m.orig;
   const hasDiff=m.polished && m.polished!==m.orig;
   const uf=m.upgradeFb;
+  const kwInfo=extractScriptKeywords(m);
 
   return `<div class="card" style="border-color:${sharedOk?"var(--ac)":"var(--ok)"}">
     <div class="row" style="justify-content:space-between">
@@ -1460,8 +1602,13 @@ function renderMasterCard(m){
         <span class="tag">${esc(topicLabel(effectiveTopic(m)))}</span>
         <span class="tag">${tyTag(m.t)}</span>
       </div>
-      <div>${sharedOk?`<span class="tag shared">공용 가능</span>`:""}</div>
+      <div>${sharedOk?`<span class="tag shared">메모·공용 가능</span>`:""}</div>
     </div>
+
+    ${showSharedTop?`<div class="meta-strip">
+      <div><b>활용 가능 주제:</b> ${kwInfo.relatedTopics.map(esc).join(" · ")}</div>
+      <div class="mu" style="margin-top:3px"><b>키워드:</b> ${kwInfo.keywords.length?kwInfo.keywords.map(esc).join(", "):"관련 키워드 없음"}</div>
+    </div>`:""}
 
     <div class="row no-print" style="margin-top:6px;justify-content:space-between">
       <div class="row" style="margin:0;flex:1;flex-wrap:nowrap">
@@ -1470,7 +1617,7 @@ function renderMasterCard(m){
           <option value="survey" ${grp==="survey"?"selected":""}>서베이</option>
           <option value="rp" ${grp==="rp"?"selected":""}>롤플레잉</option>
           <option value="unexp" ${grp==="unexp"?"selected":""}>돌발</option>
-          <option value="shared" ${grp==="shared"?"selected":""}>공용</option>
+          <option value="shared" ${sharedOk?"selected":""}>메모(공용)</option>
         </select>
       </div>
       <span class="mu">${new Date(m.ts).toLocaleDateString("ko-KR")}</span>
@@ -1510,7 +1657,7 @@ function renderMasterCard(m){
     <div class="row no-print" style="margin-top:8px">
       <button class="b" onclick="S.editingMasterId='${m.id}';masters()">✏️ 수정</button>
       <button class="b" onclick="runMasterFeedbackOnly(${realIdx})">🤖 AI 수준 피드백</button>
-      <button class="chip ${sharedOk?"on":""}" onclick="togMasterShared(${realIdx})">${sharedOk?"공용 가능 ✓":"공용 가능 지정"}</button>
+      <button class="chip ${sharedOk?"on":""}" onclick="togMasterShared(${realIdx})">${sharedOk?"메모·공용 ✓":"메모·공용 지정"}</button>
       <button class="b" onclick="speakText(${realIdx})">🔊</button>
       <button class="b" onclick="copyMaster(${realIdx})">복사</button>
       <button class="b" onclick="delMaster(${realIdx})">삭제</button>
@@ -1518,17 +1665,28 @@ function renderMasterCard(m){
   </div>`;
 }
 
-function renderTopicSubgrouped(arr){
-  const buckets=new Map();
-  arr.forEach(m=>{
-    const key=topicLabel(effectiveTopic(m));
-    if(!buckets.has(key)) buckets.set(key,[]);
-    buckets.get(key).push(m);
-  });
-  return [...buckets.entries()].map(([subTopic,list])=>
-    `<div class="subtopic-group-h"><span>📌 ${esc(subTopic)}</span><span class="tag">${list.length}개</span></div>`+
-    list.map(renderMasterCard).join("")
-  ).join("");
+function renderSurveyDropdownView(arr){
+  const topics=[...new Set(arr.map(m=>topicLabel(effectiveTopic(m))))];
+  if(S.surveyTopicFilter!=="ALL" && !topics.includes(S.surveyTopicFilter)){
+    S.surveyTopicFilter="ALL";
+  }
+  const filtered=S.surveyTopicFilter==="ALL"
+    ?arr
+    :arr.filter(m=>topicLabel(effectiveTopic(m))===S.surveyTopicFilter);
+
+  return `
+    <div class="card no-print" style="margin-bottom:10px">
+      <div class="mu" style="margin-bottom:4px"><b>서베이 주제별 보기 (기본: 전체)</b></div>
+      <select onchange="S.surveyTopicFilter=this.value;masters()">
+        <option value="ALL" ${S.surveyTopicFilter==="ALL"?"selected":""}>전체 서베이 스크립트 (${arr.length}개)</option>
+        ${topics.map(t=>{
+          const cnt=arr.filter(x=>topicLabel(effectiveTopic(x))===t).length;
+          return `<option value="${esc(t)}" ${S.surveyTopicFilter===t?"selected":""}>${esc(t)} (${cnt}개)</option>`;
+        }).join("")}
+      </select>
+    </div>
+    ${filtered.length?filtered.map(m=>renderMasterCard(m,false)).join(""):`<div class="card mu">선택한 서베이 주제의 스크립트가 없습니다.</div>`}
+  `;
 }
 
 function masters(){
@@ -1538,43 +1696,48 @@ function masters(){
     ["survey","서베이"],
     ["rp","롤플레잉"],
     ["unexp","돌발"],
-    ["shared","공용"]
+    ["shared","메모"]
   ];
   const counts={
     ALL:S.masters.length,
     survey:S.masters.filter(m=>masterGroup(m)==="survey").length,
     rp:S.masters.filter(m=>masterGroup(m)==="rp").length,
     unexp:S.masters.filter(m=>masterGroup(m)==="unexp").length,
-    shared:S.masters.filter(m=>masterGroup(m)==="shared").length
+    shared:S.masters.filter(m=>isSharedOk(m)).length
   };
 
   const tabBar=`<div class="subtab no-print">${groups.map(([k,lbl])=>`<button class="chip ${S.mFilter===k?"on":""}" onclick="S.mFilter='${k}';masters()">${lbl} (${counts[k]})</button>`).join("")}</div>`;
 
   let bodyHtml="";
   if(!S.masters.length){
-    bodyHtml='<div class="card">아직 저장된 완성 스크립트가 없습니다.<br><span class="mu">모의고사나 항목별 집중 테스트에서 <b>IH 등급 이상</b>을 받으면 이곳에 자동으로 쌓입니다.</span></div>';
+    bodyHtml='<div class="card">아직 저장된 완성 스크립트가 없습니다.<br><span class="mu">모의고사나 항목별 집중 테스트에서 <b>IH 등급 이상</b>을 받거나 리포트에서 보내면 이곳에 쌓입니다.</span></div>';
   }else if(S.mFilter==="ALL"){
     const sections=[
-      ["survey","서베이 스크립트 (주제별 묶음)"],
+      ["survey","서베이 스크립트"],
       ["rp","롤플레잉 스크립트"],
-      ["unexp","돌발 주제 스크립트"],
-      ["shared","공용 스크립트"]
+      ["unexp","돌발 주제 스크립트"]
     ];
     bodyHtml=sections.map(([k,title])=>{
       const arr=S.masters.filter(m=>masterGroup(m)===k);
       if(!arr.length) return "";
-      const cardsHtml=k==="survey"?renderTopicSubgrouped(arr):arr.map(renderMasterCard).join("");
-      return `<div class="group-h"><span>${title}</span><span class="tag">${arr.length}개</span></div>`+cardsHtml;
+      return `<div class="group-h"><span>${title}</span><span class="tag">${arr.length}개</span></div>`+arr.map(m=>renderMasterCard(m,false)).join("");
     }).join("");
+    const memoArr=S.masters.filter(m=>isSharedOk(m));
+    if(memoArr.length){
+      bodyHtml+=`<div class="group-h"><span>메모(공용 활용 스크립트)</span><span class="tag">${memoArr.length}개</span></div>`+memoArr.map(m=>renderMasterCard(m,true)).join("");
+    }
   }else if(S.mFilter==="survey"){
     const filtered=S.masters.filter(m=>masterGroup(m)==="survey");
+    bodyHtml=renderSurveyDropdownView(filtered);
+  }else if(S.mFilter==="shared"){
+    const filtered=S.masters.filter(m=>isSharedOk(m));
     bodyHtml=filtered.length
-      ?renderTopicSubgrouped(filtered)
-      :'<div class="card mu">서베이 분류에 스크립트가 없습니다.</div>';
+      ?filtered.map(m=>renderMasterCard(m,true)).join("")
+      :'<div class="card mu">메모(공용 활용)로 지정된 스크립트가 없습니다. 각 스크립트 카드에서 <b>메모·공용 지정</b>을 눌러 추가해 보세요.</div>';
   }else{
     const filtered=S.masters.filter(m=>masterGroup(m)===S.mFilter);
     bodyHtml=filtered.length
-      ?filtered.map(renderMasterCard).join("")
+      ?filtered.map(m=>renderMasterCard(m,false)).join("")
       :'<div class="card mu">해당 분류에 스크립트가 없습니다.</div>';
   }
 
@@ -1619,35 +1782,6 @@ function accCard(key, title, desc, bodyHtml, badge=""){
     </button>
     ${open?`<div class="acc-body">${bodyHtml}</div>`:""}
   </div>`;
-}
-
-function buildAlertBody(){
-  const cats={};
-  S.hist.forEach(h=>h.items.forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{if(g.cat)cats[g.cat]=(cats[g.cat]||0)+1})}));
-  const topWeak=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,2);
-  const weakText=topWeak.length
-    ?topWeak.map(([k,c])=>`${CATKR[k]||k} (${c}회)`).join(", ")
-    :"누적 오류 데이터 없음";
-
-  const masterTopics=[...new Set(S.masters.map(m=>effectiveTopic(m)))].slice(0,5);
-  const weaponText=masterTopics.length
-    ?masterTopics.map(t=>topicLabel(t)).join(" · ")
-    :"아직 IH 이상 스크립트 없음";
-
-  return `
-    <div class="topic-block">
-      <div class="topic-h"><span>오늘 가장 조심할 문법 포인트</span><span class="tag strict">목표 ${LV[S.lv]}</span></div>
-      <div class="subtopic-box">
-        <div class="content-txt"><b>${esc(weakText)}</b></div>
-      </div>
-    </div>
-    <div class="topic-block">
-      <div class="topic-h"><span>확보된 주제 (${S.masters.length}개)</span></div>
-      <div class="subtopic-box">
-        <div class="content-txt">${esc(weaponText)}</div>
-      </div>
-    </div>
-  `;
 }
 
 function buildCheckBody(){
@@ -1707,7 +1841,6 @@ function finalTab(){
   nav("finalTab");
   const filterTabs=[
     ["ALL","전체"],
-    ["alert","주의보"],
     ["check","체크리스트"],
     ["drill","랜덤 드릴"],
     ["survey","서베이 소재"],
@@ -1726,8 +1859,7 @@ function finalTab(){
     <button class="b" onclick="window.print()">🖨 PDF / 인쇄</button>
   </div>
   ${bar}
-  ${show("alert")?accCard("alert","🚨 시험장 주의보","누적 취약 문법과 확보된 주제를 확인합니다.",buildAlertBody()):""}
-  ${show("check")?accCard("check","✅ 시험 직전 체크리스트","마이크·음량·시제·답변 구조를 점검합니다.",buildCheckBody()):""}
+  ${show("check")?accCard("check","✅ 시험 직전 체크리스트","입실 시간·신분증·마이크·시제·답변 구조를 점검합니다.",buildCheckBody()):""}
   ${show("drill")?accCard("drill","⚡ 랜덤 질문 · 필러+키워드 드릴","제한 시간 내 답변 연습 또는 랜덤 필러+키워드 조합을 연습합니다.",`<div id="drill_box"></div>`):""}
   ${show("survey")?accCard("survey","🗂 서베이 주제별 소재","거주·가족·집안일, 여가·취미, 운동·휴가 소재입니다.",buildMateriaBody("survey"),"서베이"):""}
   ${show("rp")?accCard("rp","🎭 롤플레잉 상황별 소재","질문·정보 요청, 문제·대안 제시, 과거 유사 경험 소재입니다.",buildMateriaBody("rp"),"롤플레잉"):""}
@@ -2230,7 +2362,7 @@ async function grade(){
 
   S.hist.push({ts:Date.now(),lv:S.lv,strict:S.strict,kind:S.examKind,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,q:x.q,tx:x.tx,res:x.res}))});
   store();
-  report(autoSaved>0?`🎉 IH 등급 이상 달성 답변 ${autoSaved}개가 자동으로 '정리본' 탭에 저장되었습니다!`:"", S.strict);
+  report(autoSaved>0?`🎉 IH 등급 이상 달성 답변 ${autoSaved}개가 자동으로 '스크립트' 탭에 저장되었습니다!`:"", S.strict);
 }
 
 /* report */
@@ -2250,7 +2382,7 @@ function card(it, idx){
   <b>문법 오류</b> <span class="mu">원문 → 문제점 → 수정</span>${lst(g.grammar)}<b>표현의 자연스러움</b>${lst(g.natural)}
   <b>유창성</b><p>${esc(g.fluency)}</p><b>답변 구성</b><p>${esc(g.structure)}</p><b>${LV[S.lv]} 적합도</b><p>${esc(g.fit)}</p>
   <b>익혀 쓸 표현</b><ul>${(g.phrases||[]).map(p=>`<li>${esc(p)} <button class="chip no-print" data-p="${esc(p)}" onclick="addEx(this.dataset.p);this.textContent='저장됨'">저장</button></li>`).join("")}</ul>
-  <div class="row no-print"><button class="b" onclick="sendToMaster(${idx})">📑 정리본으로 보내기</button></div></div>`;
+  <div class="row no-print"><button class="b" onclick="sendToMaster(${idx})">📑 스크립트로 보내기</button></div></div>`;
 }
 function report(note, wasStrict=S.strict){
   nav("noteMenu");
@@ -2265,32 +2397,38 @@ function report(note, wasStrict=S.strict){
     <button class="b" onclick="window.print()">🖨 PDF 저장</button>
     <button class="b" onclick="shareReport()">🔗 공유</button>
     <button class="b" onclick="navigator.clipboard&&navigator.clipboard.writeText(S.items.map(x=>'Q'+x.n+' '+x.q+'\\n'+x.tx).join('\\n\\n')).then(()=>alert('전체 질문과 답변이 복사되었습니다.'))">원문 복사</button>
-    <button class="b" onclick="masters()">📑 정리본 탭</button>
+    <button class="b" onclick="masters()">📑 스크립트 탭</button>
   </div>
   <div class="mu">AI 텍스트 분석 기반 참고 지표입니다(발음·억양 미반영).</div></div>${it.map((x,idx)=>card(x,idx)).join("")}
   <div class="row no-print"><button class="b p" onclick="home()">홈으로</button><button class="b" onclick="noteMenu('history')">시험 기록 목록</button></div>`;
 }
 
-/* stories & episode mining helpers */
+/* stories & episode mining helpers (시험 기록 + 스크립트 모두에서 추출) */
 async function mineStories(){
   if(!S.key){alert("홈 화면에서 Gemini API 키를 먼저 등록해 주세요.");return}
   const pool=[];
   S.hist.forEach(h=>(h.items||[]).forEach(x=>{
-    if(x.tx && x.tx.trim().split(/\s+/).length>=8){
-      pool.push({q:x.q,a:x.tx.trim()});
+    if(x.tx && x.tx.trim().split(/\s+/).length>=6){
+      pool.push({src:"exam",q:x.q,a:x.tx.trim()});
     }
   }));
+  S.masters.forEach(m=>{
+    const txt=(m.polished||m.orig||"").trim();
+    if(txt.split(/\s+/).length>=6){
+      pool.push({src:"script",topic:topicLabel(effectiveTopic(m)),q:m.q,a:txt});
+    }
+  });
   if(!pool.length){
-    alert("분석할 만한 시험 답변 텍스트가 아직 없습니다. (8단어 이상 답변이 있는 시험 기록이 필요합니다.)");
+    alert("분석할 만한 시험 답변이나 완성 스크립트가 아직 없습니다.");
     return;
   }
   const btn=$("#minebtn");if(btn){btn.disabled=true;btn.textContent="분석 중…"}
   try{
-    const P=`You are an OPIc speaking coach (target grade ${LV[S.lv]}). Review the test taker's past exam answers below and find 1 to 3 concrete personal episodes or routines that can be reused as "all-purpose stories" across multiple OPIc topics (e.g., home/family, park, travel, health, unexpected problem, technology).
+    const P=`You are an OPIc speaking coach (target grade ${LV[S.lv]}). Review the test taker's past exam answers and saved scripts below and find 1 to 3 concrete personal episodes or routines that can be reused as "all-purpose stories" across multiple OPIc topics (e.g., home/family, park, travel, health, unexpected problem, technology).
 For each episode:
 - Keep the test taker's real experience/facts, lightly polishing grammar into natural spoken English (${LV[S.lv]} level) structured as: conclusion/opinion -> reason -> experience -> closing.
 - Explain in Korean which OPIc topics it can be reused for.
-Answers: ${JSON.stringify(pool.slice(-30))}
+Materials: ${JSON.stringify(pool.slice(-35))}
 Reply with ONLY JSON array: [{"title":"Korean title","topics":"Korean list of reusable OPIc topics","keywords":"comma-separated English keywords","story":"Polished English reusable story"}]`;
     const res=await askAI(P,true);
     const list=Array.isArray(res)?res:(Array.isArray(res?.episodes)?res.episodes:[]);
