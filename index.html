@@ -1360,7 +1360,7 @@ function parseLooseJson(rawText){
 
 async function askAI(prompt, jsonMode=true){
   if(!S.key) throw new Error("API 키가 없습니다.");
-  const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.key)}`;
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(S.key)}`;
   const body={
     contents:[{parts:[{text:prompt}]}],
     generationConfig:jsonMode?{responseMimeType:"application/json",temperature:S.strict?0.25:0.4}:{temperature:0.5}
@@ -1391,7 +1391,7 @@ async function transcribeBlob(blob){
   try{
     const b64=await blobToBase64(blob);
     const mime=(blob.type||"audio/webm").split(";")[0];
-    const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.key)}`;
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(S.key)}`;
     const body={
       contents:[{parts:[
         {text:"Transcribe the spoken English in this audio verbatim into plain English text. Output ONLY the exact spoken words without timestamps, comments, or translation. If there is no speech, output an empty string."},
