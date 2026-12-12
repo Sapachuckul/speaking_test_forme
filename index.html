@@ -37,6 +37,9 @@ textarea{min-height:90px}
 .menu-btn:hover{border-color:var(--ac)}
 .menu-btn b{font-size:16px;display:block;margin-bottom:2px}
 .subtab{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
+.guide-list{margin:6px 0 0;padding-left:18px}
+.guide-list li{margin-bottom:6px}
+.pill-box{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px}
 details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
 @media print{
   body{background:#fff;color:#000}
@@ -99,6 +102,113 @@ const POOL_KR={
 };
 const CATKR={tense:"시제",article:"관사",number:"단수·복수",preposition:"전치사","be-verb":"be동사",other:"기타"};
 
+const FINAL_MATERIA=[
+  {
+    id:"survey",
+    badge:"서베이 주제별",
+    title:"서베이 주제별 소재 체크리스트 (묘사 → 루틴 → 경험)",
+    summary:"내 서베이(거주·가족·집안일 및 선택한 활동)는 '분위기·특징 묘사(현재) → 구체적 루틴·순서(현재) → 최초·최근·기억에 남는 경험(과거)' 3콤보로 연결됩니다.",
+    points:[
+      {
+        sub:"1. 집·동네 · 가족 · 집안일",
+        desc:"집 구조와 동네 인프라(산책로·공원·마트·교통), 가족 구성원별 성격과 역할, 집안일 분담(청소·설거지·빨래·장보기) 및 정리 습관",
+        sample:"I live with my family in a quiet apartment neighborhood. When I do household chores, I usually tidy up my room first and take out the trash."
+      },
+      {
+        sub:"2. 여가 · 취미 (영화·공원·카페·콘서트·해변·TV·음악·요리)",
+        desc:"선호 장르나 장소, 함께 가는 사람(혼자·친구·가족), 자주 하는 패턴과 계기, 최근/기억에 남는 에피소드(예상치 못한 날씨·예매 실수·힐링 순간)",
+        sample:"Whenever I need to clear my head, I go to a nearby park or a cozy cafe and listen to music or watch a show."
+      },
+      {
+        sub:"3. 운동 · 휴가 (조깅·걷기·무운동 / 집휴가·국내·해외여행)",
+        desc:"운동 강도·시간대·기분 전환 효과(걷기·조깅) 또는 집에서 쉬는 방식 vs 여행 스타일(일정·음식·동행), 여행 중 겪은 변수와 해결 과정",
+        sample:"On weekends, I like taking a long walk in the park to refresh my mind, and for vacations, I enjoy both relaxing at home and taking short trips."
+      }
+    ]
+  },
+  {
+    id:"rp",
+    badge:"롤플레잉",
+    title:"롤플레잉 소재 체크리스트 (질문·요청 → 문제·대안 → 과거 경험)",
+    summary:"롤플레이는 상대방에게 말을 거는 상황 설정과 '개수(3~4개 질문 / 2~3개 대안) 준수', 그리고 3문항 세트의 마지막에 등장하는 '과거 유사 경험 해결'이 핵심입니다.",
+    points:[
+      {
+        sub:"1. 질문 3~4개 / 정보 요청 롤플레이",
+        desc:"상대(친구·직원·매니저)에게 정중히 말을 걸고, 묻고자 하는 항목을 번호 붙이듯 끊어서 3~4가지 질문하거나 필요한 정보(가격·시간·예약·규정·옵션)를 명확히 요청",
+        sample:"Hi, do you have a minute? I have a few questions about this. First, could you tell me about the hours and pricing? Also..."
+      },
+      {
+        sub:"2. 문제 상황 설명 + 대안 2~3가지 제시",
+        desc:"예약·일정·제품·서비스·소음/불편 등 발생한 문제를 짧게 설명한 뒤, 현실적인 해결책 2~3가지를 'First, we can... Second, another option is...' 형태로 구분해 제안",
+        sample:"Unfortunately, there's a bit of a problem with our plan. To work it out, first we could change the time, or second, we could try another place nearby."
+      },
+      {
+        sub:"3. 비슷한 실제 경험과 해결 (과거시제 필수)",
+        desc:"과거에 겪었던 비슷한 당황스러운 상황(지연·예약 착오·길 찾기·일정 변경 등)과 그때 어떻게 대처해 문제를 풀었는지 시간 순서대로 서술",
+        sample:"Actually, something similar happened to me last year when... To solve it, I calmly checked... and ended up..."
+      }
+    ]
+  },
+  {
+    id:"unexp",
+    badge:"돌발 주제",
+    title:"돌발 주제 체크리스트 (묘사·비교 → 경험 → 사회 이슈·의견)",
+    summary:"서베이에 없는 낯선 주제(재활용·날씨·기술·가구·은행·명절·패션·대중교통·병원·호텔·휴대폰·지리·약속·식당·TV 등)라도 당황하지 않고 '내 일상·경험 → 사회 흐름·내 생각'으로 확장합니다.",
+    points:[
+      {
+        sub:"1. 주제 묘사 및 과거·현재 비교",
+        desc:"주제의 일반적인 모습이나 최근 변화(예: 예전엔 직접 방문/현금/종이 중심 → 요즘은 앱/온라인/간편화)를 대비해 설명",
+        sample:"Compared to a few years ago, people handle this much more conveniently now, especially with mobile apps and online services."
+      },
+      {
+        sub:"2. 관련 경험 연결",
+        desc:"돌발 주제라도 '나 또는 주변 사람이 실제로 겪은 구체적 상황'을 하나 꺼내면 답변 길이가 안정되고 IH 이상 문단 구성에 유리",
+        sample:"For example, a while ago I had an experience with this when I was trying to..."
+      },
+      {
+        sub:"3. 사회 이슈 및 본인 생각·제언",
+        desc:"최근 사회적으로 논의되는 장점·부작용·트렌드(환경, 비용, 편의성, 세대 차이, 과의존 등)를 짚고 개인적 의견으로 마무리",
+        sample:"Nowadays, a major issue people talk about is how to balance convenience with practical side effects. In my view, it's important to..."
+      }
+    ]
+  }
+];
+
+const FILLERS=[
+  {
+    cat:"시작 필러 · 생각 정리 / 일반 묘사·루틴",
+    items:[
+      {en:"Well, let me think for a second. When it comes to [topic], I'd say...",kr:"음, 잠깐 생각해 볼게요. [주제]에 관해서라면 제 생각엔…"},
+      {en:"To start off, what I really like about [topic] is that...",kr:"우선 시작하자면, [주제]에서 제가 정말 좋아하는 점은…"},
+      {en:"In my everyday routine, I usually deal with [topic] by...",kr:"제 일상 루틴에서 저는 보통 [주제]를 ~하는 방식으로 처리해요."}
+    ]
+  },
+  {
+    cat:"시작 필러 · 과거 경험 / 에피소드 꺼내기",
+    items:[
+      {en:"Actually, a memorable experience that comes to mind is when...",kr:"사실 떠오르는 기억에 남는 경험은 ~했을 때예요."},
+      {en:"If I remember correctly, this happened a while ago when I...",kr:"기억이 맞다면, 이 일은 제가 ~했을 때 꽤 오래전에 있었어요."},
+      {en:"To be honest, I didn't expect that at first, because...",kr:"솔직히 처음엔 그걸 예상 못 했어요. 왜냐하면…"}
+    ]
+  },
+  {
+    cat:"시작 필러 · 롤플레이 / 비교·이슈",
+    items:[
+      {en:"Excuse me, could I ask you a few quick questions about...?",kr:"실례지만 ~에 대해 간단한 질문 몇 가지만 드려도 될까요?"},
+      {en:"Looking at how things were in the past compared to now, ...",kr:"예전과 비교해 지금 상황이 어떤지 보면…"},
+      {en:"These days, a big issue people discuss around this is...",kr:"요즘 이 주제를 두고 사람들이 많이 이야기하는 큰 이슈는…"}
+    ]
+  },
+  {
+    cat:"마무리 필러 · 깔끔하게 말 맺기",
+    items:[
+      {en:"So overall, that's why I feel that way about it.",kr:"그래서 전반적으로, 제가 그 점에 대해 그렇게 느끼는 이유예요."},
+      {en:"All in all, it was a really meaningful experience for me.",kr:"종합하자면, 제게 정말 의미 있는 경험이었어요."},
+      {en:"That's pretty much all I wanted to share on this topic.",kr:"이 주제에 대해 제가 나누고 싶었던 이야기는 대략 이 정도예요."}
+    ]
+  }
+];
+
 const $=s=>document.querySelector(s),r=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -123,6 +233,7 @@ const S={
   picks:["영화 보기","공원 가기","콘서트 가기","음악 감상하기","조깅","걷기","집에서 보내는 휴가","국내여행","해외여행"],
   fSurvey:"RANDOM",fRp:"RANDOM",fUnexp:"RANDOM",
   noteTab:"growth",
+  finalFilter:"ALL",
   qs:[],i:0,ans:[],ph:0,sec:0,tx:"",interim:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
   hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
@@ -503,6 +614,38 @@ function exportAllDoc(){
   downloadBlob(blob, `OPIc_전체자료_${new Date().toISOString().slice(0,10)}.doc`);
 }
 
+function buildFinalSummaryText(){
+  const lines=["[OPIc 최종 점검 요약 · 소재 & 필러]", ""];
+  FINAL_MATERIA.forEach(m=>{
+    lines.push(`■ ${m.title}`);
+    lines.push(m.summary);
+    m.points.forEach(p=>lines.push(`- ${p.sub}: ${p.desc} | 예시: "${p.sample}"`));
+    lines.push("");
+  });
+  lines.push("■ 시작 / 마무리 필러");
+  FILLERS.forEach(f=>{
+    lines.push(`- [${f.cat}]`);
+    f.items.forEach(it=>lines.push(`  • ${it.en} (${it.kr})`));
+  });
+  return lines.join("\n");
+}
+
+function copyFinalGuide(){
+  const txt=buildFinalSummaryText();
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(txt).then(()=>alert("최종 점검용 소재·필러 요약이 복사되었습니다."));
+  }
+}
+
+function exportFinalDoc(){
+  let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 목표 ${LV[S.lv]} 최종 점검용 소재 및 필러 정리</p>`;
+  body+=`<h1>1. 항목별 소재 체크리스트</h1>`+FINAL_MATERIA.map(m=>`<div class="box"><h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p><ul>${m.points.map(p=>`<li><b>${esc(p.sub)}:</b> ${esc(p.desc)}<br><span class="mu">예시: "${esc(p.sample)}"</span></li>`).join("")}</ul></div>`).join("");
+  body+=`<h1>2. 시작 / 마무리 필러 모음</h1>`+FILLERS.map(f=>`<div class="box"><h2>${esc(f.cat)}</h2><ul>${f.items.map(it=>`<li><b>${esc(it.en)}</b> <span class="mu">- ${esc(it.kr)}</span></li>`).join("")}</ul></div>`).join("");
+  const html=buildDocHtml("OPIc 최종 점검 요약 (소재 · 필러)", body);
+  const blob=new Blob(["\ufeff",html],{type:"application/msword;charset=utf-8"});
+  downloadBlob(blob, `OPIc_최종점검_${new Date().toISOString().slice(0,10)}.doc`);
+}
+
 /* Navigation */
 const nav=on=>{
   if(on!=="home") stopMicTest(true);
@@ -639,7 +782,7 @@ function buildLearnerContext(){
   S.hist.slice(-5).forEach(h=>{
     h.items.forEach(x=>{
       if(x.t===null && x.q) customQs.push(x.q);
-      if(x.tx && x.tx.split(/\s+/).length>=12 && sampleAns.length<6) sampleAns.push(x.tx.slice(0,180));
+      if(x.tx && x.tx.trim().split(/\s+/).length>=12 && sampleAns.length<6) sampleAns.push(x.tx.slice(0,180));
       if(x.res&&Array.isArray(x.res.grammar)){
         x.res.grammar.forEach(g=>{if(g.cat)cats[g.cat]=(cats[g.cat]||0)+1});
       }
@@ -743,7 +886,7 @@ function home(){
     </button>
     <button class="menu-btn" onclick="finalTab()">
       <b>🏁 최종</b>
-      <span class="mu">최종 점검용 공간 (준비 중)</span>
+      <span class="mu">항목별 소재 · 시작/마무리 필러 점검</span>
     </button>
   </div>`;
   updateMicTestUI();
@@ -969,7 +1112,65 @@ function delMaster(idx){
 /* 4. FINAL TAB */
 function finalTab(){
   nav("finalTab");
-  $("#app").innerHTML=`<h1>최종</h1><div class="card mu">비어 있는 공간입니다. 추후 최종 점검 기능을 넣을 수 있도록 탭을 마련해 두었습니다.</div>`;
+  const filterTabs=[
+    ["ALL","전체 보기"],
+    ["survey","서베이 소재"],
+    ["rp","롤플레잉 소재"],
+    ["unexp","돌발 소재"],
+    ["fillers","시작·마무리 필러"]
+  ];
+  const bar=`<div class="subtab no-print">${filterTabs.map(t=>`<button class="chip ${S.finalFilter===t[0]?"on":""}" onclick="S.finalFilter='${t[0]}';finalTab()">${t[1]}</button>`).join("")}</div>`;
+
+  const showMateria=S.finalFilter==="ALL"||["survey","rp","unexp"].includes(S.finalFilter);
+  const materiaList=S.finalFilter==="ALL"?FINAL_MATERIA:FINAL_MATERIA.filter(x=>x.id===S.finalFilter);
+  const showFillers=S.finalFilter==="ALL"||S.finalFilter==="fillers";
+
+  const materiaHtml=showMateria?materiaList.map(m=>`
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <b>${esc(m.title)}</b>
+        <span class="tag">${esc(m.badge)}</span>
+      </div>
+      <div class="mu" style="margin-top:4px">${esc(m.summary)}</div>
+      <ul class="guide-list">
+        ${m.points.map(p=>`<li>
+          <b>${esc(p.sub)}</b> — ${esc(p.desc)}
+          <div class="pill-box">
+            <span class="mu">점검 뼈대:</span> ${esc(p.sample)}
+            <button class="chip no-print" style="margin-left:6px;padding:3px 9px;font-size:12px" data-copy="${esc(p.sample)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button>
+          </div>
+        </li>`).join("")}
+      </ul>
+    </div>
+  `).join(""):"";
+
+  const fillerHtml=showFillers?`
+    <div class="card">
+      <b>💬 시작 · 마무리 필러(Filler) 모음</b>
+      <div class="mu" style="margin-top:4px">발화 시작 시 숨 고르기와 답변 끝맺음에 바로 꺼내 쓸 수 있는 표현입니다.</div>
+      ${FILLERS.map(f=>`
+        <div style="margin-top:12px">
+          <b>${esc(f.cat)}</b>
+          <ul class="guide-list">
+            ${f.items.map(it=>`<li>
+              <div><b>${esc(it.en)}</b> <button class="chip no-print" style="padding:2px 8px;font-size:12px" data-copy="${esc(it.en)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button></div>
+              <div class="mu">${esc(it.kr)}</div>
+            </li>`).join("")}
+          </ul>
+        </div>
+      `).join("")}
+    </div>
+  `:"";
+
+  $("#app").innerHTML=`<h1>최종 · 소재 & 필러 점검</h1>
+  <div class="row no-print" style="margin-bottom:8px">
+    <button class="b" onclick="copyFinalGuide()">📋 전체 요약 복사</button>
+    <button class="b" onclick="exportFinalDoc()">📄 Word(.doc) 저장</button>
+    <button class="b" onclick="window.print()">🖨 PDF / 인쇄</button>
+  </div>
+  ${bar}
+  ${materiaHtml}
+  ${fillerHtml}`;
 }
 
 /* questions & exam flow */
@@ -978,7 +1179,6 @@ function mkPlan(){
   const actEn=[...new Set(S.picks.map(toEn))];
   if(!actEn.length) actEn.push("listening to music");
 
-  // Every individual survey topic (home + selected activities) has equal probability
   const surveyPool=shuffle([...new Set([...homeEn,...actEn])]);
   const pickSurvey=(idx, usedSet)=>{
     const avail=surveyPool.filter(x=>!usedSet.has(x));
@@ -991,7 +1191,6 @@ function mkPlan(){
   const S2=pickSurvey(1,usedSurvey);
   const S3=pickSurvey(2,usedSurvey);
 
-  // Unexpected topics avoid duplicating survey topics so each topic appears with balanced randomness
   const unexpPool=shuffle(POOL.filter(x=>!usedSurvey.has(x)));
   const fallbackPool=shuffle(POOL);
   const U=(unexpPool[0]||fallbackPool[0]);
