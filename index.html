@@ -3,14 +3,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OPIc 모의시험 트레이너</title>
 <style>
-:root{--bg:#fafaf8;--card:#fff;--tx:#1d1d1b;--mu:#6b6b66;--bd:#e3e2dc;--ac:#2f6fed;--ok:#1f9d55;--wn:#d98a00;--bad:#d64545;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#201f1e;--tx:#ecebe6;--mu:#9a9992;--bd:#34332f;--ac:#6b9bff;--ok:#4cc07f;--wn:#f0b040;--bad:#f07070}}
-:root[data-theme="dark"]{--bg:#161615;--card:#201f1e;--tx:#ecebe6;--mu:#9a9992;--bd:#34332f;--ac:#6b9bff;--ok:#4cc07f;--wn:#f0b040;--bad:#f07070}
+:root{--bg:#fafaf8;--card:#fff;--tx:#1d1d1b;--mu:#6b6b66;--bd:#e3e2dc;--ac:#2f6fed;--ac-soft:#eef4ff;--sub:#0f766e;--sub-soft:#ecfdf5;--ok:#1f9d55;--wn:#d98a00;--bad:#d64545;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#201f1e;--tx:#ecebe6;--mu:#9a9992;--bd:#34332f;--ac:#6b9bff;--ac-soft:#1e293b;--sub:#34d399;--sub-soft:#0f2922;--ok:#4cc07f;--wn:#f0b040;--bad:#f07070}}
+:root[data-theme="dark"]{--bg:#161615;--card:#201f1e;--tx:#ecebe6;--mu:#9a9992;--bd:#34332f;--ac:#6b9bff;--ac-soft:#1e293b;--sub:#34d399;--sub-soft:#0f2922;--ok:#4cc07f;--wn:#f0b040;--bad:#f07070}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
 main{max-width:660px;margin:0 auto;padding:14px}
 h1{font-size:19px;margin:4px 0 12px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
 .mu{color:var(--mu);font-size:13px}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu);margin-right:4px}
 .tag.ih{border-color:var(--ok);color:var(--ok);font-weight:600}
@@ -37,16 +37,28 @@ textarea{min-height:90px}
 .menu-btn:hover{border-color:var(--ac)}
 .menu-btn b{font-size:16px;display:block;margin-bottom:2px}
 .subtab{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
-.guide-list{margin:6px 0 0;padding-left:18px}
-.guide-list li{margin-bottom:6px}
-.pill-box{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px}
-.chk-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg);margin-top:6px;cursor:pointer}
+
+/* 최종 탭 계층 색상 & 타이포그래피 */
+.acc-card{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.acc-head{width:100%;border:0;background:transparent;padding:14px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.acc-head:hover{background:var(--ac-soft)}
+.acc-title{font-size:16.5px;font-weight:700;color:var(--ac)}
+.acc-desc{font-size:13px;color:var(--mu);margin-top:3px}
+.acc-body{padding:0 14px 14px;border-top:1px solid var(--bd)}
+.topic-block{margin-top:14px;padding-top:12px;border-top:2px solid var(--bd)}
+.topic-block:first-child{margin-top:10px;padding-top:0;border-top:0}
+.topic-h{font-size:16px;font-weight:700;color:var(--ac);background:var(--ac-soft);padding:6px 10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center}
+.subtopic-box{margin-top:10px;padding:10px 12px;border-radius:10px;border-left:3px solid var(--sub);background:var(--bg)}
+.subtopic-title{font-size:14.5px;font-weight:700;color:var(--sub);margin-bottom:4px}
+.content-txt{font-size:14px;color:var(--tx);line-height:1.6}
+.sample-box{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13.5px}
+.chk-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg);margin-top:6px;cursor:pointer;font-size:14px}
 .chk-item input{width:auto;margin-top:3px;accent-color:var(--ac)}
 details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
 @media print{
   body{background:#fff;color:#000}
   #nav,.no-print,button,audio{display:none!important}
-  .card{border:1px solid #ccc;break-inside:avoid}
+  .card,.acc-card{border:1px solid #ccc;break-inside:avoid}
 }
 </style></head><body><main><div id="nav" class="row"></div><div id="app"></div></main>
 <script>
@@ -104,78 +116,186 @@ const POOL_KR={
 };
 const CATKR={tense:"시제",article:"관사",number:"단수·복수",preposition:"전치사","be-verb":"be동사",other:"기타"};
 
+const TOPIC_KEYWORDS=[
+  ["공원 가기",/\b(park|bench|trail|stroll|walk outside)\b|공원|산책/i],
+  ["카페·커피 전문점 가기",/\b(cafe|coffee|latte|espresso|barista)\b|카페|커피/i],
+  ["영화 보기",/\b(movie|film|cinema|theater|actor|director)\b|영화/i],
+  ["콘서트 가기",/\b(concert|live music|ticket|stage|band|arena)\b|콘서트|공연/i],
+  ["해변 가기",/\b(beach|ocean|sea|sand|waves)\b|해변|바다/i],
+  ["TV 보기",/\b(tv|television|drama|show|series|episode|watch)\b|드라마|예능|방송/i],
+  ["음악 감상하기",/\b(music|song|playlist|earphone|album|singer|pop)\b|음악|노래/i],
+  ["요리하기",/\b(cook|recipe|kitchen|ingredient|bake|dish|meal)\b|요리|레시피/i],
+  ["조깅",/\b(jog|jogging|run|running|pace)\b|조깅|달리기/i],
+  ["걷기",/\b(walk|walking|step|stroll)\b|걷기/i],
+  ["집에서 보내는 휴가",/\b(stay home|staycation|at home|rest at home)\b|집콕|집에서 휴가/i],
+  ["국내여행",/\b(domestic trip|within korea|jeju|busan|gyeongju|train trip)\b|국내여행/i],
+  ["해외여행",/\b(abroad|overseas|flight|airport|passport|foreign|osaka|japan)\b|해외여행|비행기|공항/i],
+  ["집·동네 거주",/\b(apartment|neighborhood|house|live in|room|neighbor)\b|아파트|동네|거주|방/i],
+  ["가족 구성원",/\b(family|parents|mother|father|sister|brother|relatives)\b|가족|부모님|엄마|아빠/i],
+  ["집안일",/\b(chore|clean|laundry|dish|trash|tidy|vacuum)\b|집안일|청소|빨래|설거지/i],
+  ["recycling",/\b(recycl|plastic|can|glass|trash sort|dispos)\b|재활용|분리수거/i],
+  ["weather",/\b(weather|rain|snow|humid|temperature|season|forecast)\b|날씨|비|눈|기온/i],
+  ["internet and technology",/\b(internet|wifi|tech|technology|app|online|ai|smart)\b|인터넷|와이파이|기술|앱/i],
+  ["furniture",/\b(furniture|sofa|desk|chair|bed|table|mattress)\b|가구|소파|책상|침대/i],
+  ["banking",/\b(bank|account|transfer|card|loan|atm|interest)\b|은행|계좌|이체|카드/i],
+  ["holidays",/\b(holiday|chuseok|seollal|lunar new year|festival|day off)\b|명절|공휴일|추석|설날/i],
+  ["fashion",/\b(fashion|clothes|clothing|outfit|style|wear|coat|shoes)\b|패션|옷|의류/i],
+  ["public transportation",/\b(subway|bus|train|commute|transit|fare|transfer)\b|대중교통|지하철|버스/i],
+  ["health and hospitals",/\b(hospital|doctor|clinic|health|sick|medicine|checkup|symptom)\b|병원|의사|건강|진료/i],
+  ["hotels and reservations",/\b(hotel|reserv|book|booking|check-in|room rate)\b|호텔|예약|체크인/i],
+  ["cell phones",/\b(cell phone|smartphone|phone|carrier|screen|battery|text)\b|휴대폰|스마트폰|폰/i],
+  ["geography of my country",/\b(geograph|mountain|river|coast|region|province|city)\b|지리|산|강|지역/i],
+  ["making appointments",/\b(appoint|schedule|meet up|plan|hang out|cancel)\b|약속|일정/i],
+  ["restaurants",/\b(restaurant|menu|waiter|order|reservation|dining|eat out)\b|식당|맛집|메뉴|주문/i]
+];
+
+function detectCustomTopic(it){
+  const rawTopic=String(it.topic||"").trim();
+  if(rawTopic && rawTopic!=="custom script" && rawTopic!=="general"){
+    return rawTopic;
+  }
+  const hay=`${it.q||""} ${it.orig||it.tx||""}`;
+  for(const [label,re] of TOPIC_KEYWORDS){
+    if(re.test(hay)) return label;
+  }
+  return "직접 입력 · 기타";
+}
+
+function effectiveTopic(m){
+  if(m.customTopic) return m.customTopic;
+  if(!m.topic || m.topic==="custom script") return detectCustomTopic(m);
+  return m.topic;
+}
+
 const FINAL_MATERIA=[
   {
     id:"survey",
-    badge:"서베이 주제별",
-    title:"서베이 주제별 소재 체크리스트 (묘사 → 루틴 → 경험)",
-    summary:"내 서베이(거주·가족·집안일 및 선택한 활동)는 '분위기·특징 묘사(현재) → 구체적 루틴·순서(현재) → 최초·최근·기억에 남는 경험(과거)' 3콤보로 연결됩니다.",
-    points:[
+    badge:"서베이",
+    title:"서베이 주제별 소재",
+    topics:[
       {
-        sub:"1. 집·동네 · 가족 · 집안일",
-        desc:"집 구조와 동네 인프라(산책로·공원·마트·교통), 가족 구성원별 성격과 역할, 집안일 분담(청소·설거지·빨래·장보기) 및 정리 습관",
-        sample:"I live with my family in a quiet apartment neighborhood. When I do household chores, I usually tidy up my room first and take out the trash."
+        name:"집·동네 거주 · 가족 구성원 · 집안일",
+        subs:[
+          {
+            sub:"공간·관계 묘사 (현재시제)",
+            desc:"아파트·동네 분위기, 산책로·공원·마트 접근성, 가족 구성원 성격과 역할 분담",
+            sample:"I live with my family in a quiet neighborhood with parks nearby, and everyone shares daily tasks."
+          },
+          {
+            sub:"루틴·절차 (현재시제)",
+            desc:"방 정리, 분리수거, 설거지·빨래 등 평소 하는 순서와 시간대",
+            sample:"When I tidy up my room, I clear my desk first, put laundry away, and take out recycling."
+          },
+          {
+            sub:"기억에 남는 경험 (과거시제)",
+            desc:"가족 모임, 이사·정리 중 생긴 에피소드, 기분 좋았던 순간",
+            sample:"Last month, my family reorganized the living room together and it made the whole place feel much fresher."
+          }
+        ]
       },
       {
-        sub:"2. 여가 · 취미 (영화·공원·카페·콘서트·해변·TV·음악·요리)",
-        desc:"선호 장르나 장소, 함께 가는 사람(혼자·친구·가족), 자주 하는 패턴과 계기, 최근/기억에 남는 에피소드(예상치 못한 날씨·예매 실수·힐링 순간)",
-        sample:"Whenever I need to clear my head, I go to a nearby park or a cozy cafe and listen to music or watch a show."
+        name:"여가·취미 활동 (영화·공원·카페·콘서트·해변·TV·음악·요리)",
+        subs:[
+          {
+            sub:"선호·특징 묘사 (현재시제)",
+            desc:"좋아하는 장르·장소·플레이리스트·메뉴와 그 이유",
+            sample:"I really enjoy spending time at quiet cafes or walking in the park when I want to unwind."
+          },
+          {
+            sub:"자주 하는 패턴 (현재시제)",
+            desc:"누구와 함께 가는지, 보통 언제 가는지, 어떤 순서로 즐기는지",
+            sample:"Usually, I go on weekends, order a drink or put on upbeat music, and take my time."
+          },
+          {
+            sub:"최초·최근·특별한 경험 (과거시제)",
+            desc:"첫 경험이나 최근 방문에서 기억에 남은 장면·변화",
+            sample:"The most memorable time was when I went with friends and we ended up talking for hours."
+          }
+        ]
       },
       {
-        sub:"3. 운동 · 휴가 (조깅·걷기·무운동 / 집휴가·국내·해외여행)",
-        desc:"운동 강도·시간대·기분 전환 효과(걷기·조깅) 또는 집에서 쉬는 방식 vs 여행 스타일(일정·음식·동행), 여행 중 겪은 변수와 해결 과정",
-        sample:"On weekends, I like taking a long walk in the park to refresh my mind, and for vacations, I enjoy both relaxing at home and taking short trips."
+        name:"운동 · 휴가 (조깅·걷기·무운동 / 집휴가·국내·해외여행)",
+        subs:[
+          {
+            sub:"방식·스타일 묘사 (현재시제)",
+            desc:"걷기·조깅 강도나 휴가 스타일(집에서 쉬기 vs 국내·해외여행)",
+            sample:"For exercise, I prefer light walking or jogging outdoors rather than intense indoor workouts."
+          },
+          {
+            sub:"준비·일정 루틴 (현재시제)",
+            desc:"코스 선택, 복장·준비물, 여행 일정이나 집에서 쉬는 흐름",
+            sample:"Before going out, I check the weather, put on comfortable shoes, and head to a nearby trail."
+          },
+          {
+            sub:"경험·변수 대처 (과거시제)",
+            desc:"여행 중 겪은 날씨·일정 변수나 리프레시된 경험",
+            sample:"On a recent trip, plans changed unexpectedly, so we adjusted the route and still had a great time."
+          }
+        ]
       }
     ]
   },
   {
     id:"rp",
     badge:"롤플레잉",
-    title:"롤플레잉 소재 체크리스트 (단순정보 / 구매 / 약속·예약 → 문제·대안 → 과거 경험)",
-    summary:"롤플레이는 상황(단순정보 / 구매 / 약속·예약)에 맞는 질문·요청 문장과 '개수(3~4개 질문 / 2~3개 대안) 준수', 그리고 마지막에 등장하는 '과거 유사 경험 해결'이 핵심입니다.",
-    points:[
+    title:"롤플레잉 상황별 소재",
+    topics:[
       {
-        sub:"1. [정보요청] 단순정보 (음악·카페·재활용·은행 등 구매/예약 제외)",
-        desc:"추천 묻기, 재활용 구역 위치, 주의사항, 질문 시작 멘트로 자연스럽게 본론 진입",
-        sample:"Can I ask you some questions? What kind of OOO do you recommend? Where is the recycling area in our apartment? Is there anything I need to watch out for?"
+        name:"질문 3~4개 · 정보 요청 롤플레이",
+        subs:[
+          {
+            sub:"정중한 도입 & 질문/정보 정리",
+            desc:"상대에게 말을 걸고 필요한 항목(시간·가격·규정·옵션·위치)을 끊어서 질문",
+            sample:"Hi, could I ask you a few quick questions? First, I'd like to know about the hours and options..."
+          }
+        ]
       },
       {
-        sub:"2. [정보요청] 구매하기 (가구/가전·휴대폰·티켓/여행상품 등)",
-        desc:"구매 의사·재고 확인, 흰색 등 컬러 옵션, 할인·프로모션, 신용카드 결제 가능 여부 순서로 체크",
-        sample:"I'd like to buy [a/an] OOO. Do you have it/one? Does it come in white? Do you have any discounts or promotions? Can I pay by credit card?"
+        name:"문제 상황 설명 & 대안 2~3가지 제시",
+        subs:[
+          {
+            sub:"문제 요약 + 현실적 대안 제시",
+            desc:"발생한 불편·차질을 짧게 설명한 뒤 대안 2~3가지를 순서대로 제안",
+            sample:"We have a small issue with the plan. First, we could move the time; second, we could try another spot."
+          }
+        ]
       },
       {
-        sub:"3. [정보요청] 약속&예약하기 (병원 예약·친구 약속 등)",
-        desc:"담당자/진료 예약 요청, 오후 7시 이후 가능 시간, 만날 장소, 챙겨가야 할 물건 확인",
-        sample:"I'd like to make an appointment with Dr. OOO. Is there anything available after 7pm? Where should we meet (that day)? Is there anything I should bring?"
-      },
-      {
-        sub:"4. 문제·대안 (2~3개) + 비슷한 실제 경험과 해결 (과거시제)",
-        desc:"문제 설명 후 대안 2~3가지를 제시하고, 과거에 겪은 비슷한 문제 해결 사례로 연결",
-        sample:"Unfortunately, there's an issue with our plan. First, we could... Second, another option is... Actually, something similar happened to me before when..."
+        name:"비슷한 실제 경험과 해결 (과거시제)",
+        subs:[
+          {
+            sub:"과거 유사 상황 & 대처 과정",
+            desc:"예전에 겪은 비슷한 문제 상황과 어떻게 해결했는지 설명",
+            sample:"Something similar happened to me before, so I checked the details right away and fixed it."
+          }
+        ]
       }
     ]
   },
   {
     id:"unexp",
-    badge:"돌발 주제 (비교·대조 / 이슈·관심사)",
-    title:"돌발 주제 체크리스트 (비교·대조 → 경험 / 이슈·관심사 → They/사회 관점)",
-    summary:"14~15번(비교·대조 / 이슈·관심사)은 내 개인('I')보다 '사람들(They·People)'과 '사회' 기준으로 답변을 끌고 가는 것이 중요합니다.",
-    points:[
+    badge:"돌발 주제",
+    title:"돌발 주제 소재 (재활용·날씨·기술·가구·은행·명절·패션·대중교통·병원·호텔·휴대폰·지리·약속·식당·TV)",
+    topics:[
       {
-        sub:"1. 비교&대조 도입부 + A/B 설명",
-        desc:"'I think the biggest difference between A and B is ~'로 시작해 A의 특징을 설명한 뒤 B의 특징으로 이어주기",
-        sample:"I think the biggest difference between A and B is that A is usually..., whereas B tends to..."
+        name:"묘사 및 과거·현재 비교",
+        subs:[
+          {
+            sub:"차이점 도입 → A → B 흐름",
+            desc:"과거와 현재 또는 A와 B의 변화를 대비해 설명",
+            sample:"I think the biggest difference between A and B is how people use it day to day."
+          }
+        ]
       },
       {
-        sub:"2. 이슈&관심사 도입부 + 본인 경험 연결",
-        desc:"'When it comes to A, the issue that people talk about the most is...'로 화두를 던진 뒤 자신의 관련 경험으로 자연스럽게 연결",
-        sample:"When it comes to A, the issue that people talk about the most is... For example, from my own experience..."
-      },
-      {
-        sub:"3. 14~15번 핵심 팁: 'I'보다 'They' / 사회 시점 활용",
-        desc:"개인의 취향에만 머무르지 않고 'They(사람들)'나 사회적 흐름·영향을 주어로 쓰면 문장 시야와 등급 적합도가 높아짐",
-        sample:"These days, many people feel that... Because they rely more on..., they often face..."
+        name:"관련 경험 및 사회 이슈·의견",
+        subs:[
+          {
+            sub:"이슈 제기 → 내 경험·생각 연결",
+            desc:"사람들이 많이 이야기하는 이슈를 짚고 실제 경험과 의견으로 마무리",
+            sample:"When it comes to A, the issue that people talk about the most is how it affects daily life."
+          }
+        ]
       }
     ]
   }
@@ -183,58 +303,49 @@ const FINAL_MATERIA=[
 
 const FILLERS=[
   {
-    cat:"[정보요청] 단순정보 (음악·카페·재활용·은행 등 구매/예약 제외)",
+    cat:"[정보요청] 단순정보 · 음악·카페·재활용·은행 등 (구매/예약·약속 제외)",
     items:[
-      {en:"What kind of OOO do you recommend?",kr:"어떤 OOO를 추천하시나요?"},
+      {en:"What kind of [item] do you recommend?",kr:"어떤 [000]를 추천하시나요?"},
       {en:"Where is the recycling area in our apartment?",kr:"우리 아파트의 재활용구역은 어디인가요?"},
       {en:"Is there anything I need to watch out for?",kr:"제가 주의해야 할 것이 있나요?"},
       {en:"Can I ask you some questions?",kr:"몇 가지 질문해도 되나요?"}
     ]
   },
   {
-    cat:"[정보요청] 구매하기 (가구/가전·휴대폰·티켓/여행상품 등)",
+    cat:"[정보요청] 구매하기 · 가구/가전·휴대폰·티켓/여행상품 등",
     items:[
-      {en:"I'd like to buy [a/an] OOO. Do you have it/one?",kr:"OOO를 구매하고 싶어요. 갖고 있나요?"},
+      {en:"I'd like to buy [a/an] [item]. Do you have it/one?",kr:"[000]를 구매하고 싶어요. 갖고 있나요?"},
       {en:"Does it come in white?",kr:"그거 흰색으로도 나오나요? (흰색도 있나요?)"},
       {en:"Do you have any discounts or promotions?",kr:"할인이나 프로모션이 있나요?"},
       {en:"Can I pay by credit card?",kr:"신용카드 결제 되나요?"}
     ]
   },
   {
-    cat:"[정보요청] 약속&예약하기 (병원 예약·친구 약속 등)",
+    cat:"[정보요청] 약속&예약하기 · 병원 예약·친구 약속(파티·공원 등)",
     items:[
-      {en:"I'd like to make an appointment with Dr. OOO.",kr:"OOO 선생님과 (진료) 예약을 잡고 싶어요."},
-      {en:"Is there anything available after 7pm?",kr:"7시 이후에 가능한 것이 있나요?"},
-      {en:"Where should we meet (that day)?",kr:"우리 (그날) 어디에서 볼까요?"},
+      {en:"I'd like to make an appointment with Dr. [Name].",kr:"[000] 선생님과 (진료) 예약을 잡고 싶어요."},
+      {en:"Is there anything available after 7 p.m.?",kr:"7시 이후에 가능한 것이 있나요?"},
+      {en:"Where should we meet that day?",kr:"우리 (그날) 어디에서 볼까요?"},
       {en:"Is there anything I should bring?",kr:"제가 가져가야(챙겨가야) 할 게 있나요?"}
     ]
   },
   {
-    cat:"비교&대조 · 도입부 (A 설명 → B 설명)",
+    cat:"비교&대조 · 도입부 → A 설명 → B 설명",
     items:[
-      {en:"I think the biggest difference between A and B is...",kr:"제 생각에 A와 B의 가장 큰 차이점은 ~이고, 이후 A 설명 → B 설명으로 이어주기"}
+      {en:"I think the biggest difference between A and B is...",kr:"제 생각에 A와 B의 가장 큰 차이점은 ~이에요. (이후 A 설명 → B 설명으로 연결)"}
     ]
   },
   {
-    cat:"이슈&관심사 · 도입부 (14~15번 · They/사회 관점 추천)",
+    cat:"이슈&관심사 · 도입부 → 내 관련 경험 연결",
     items:[
-      {en:"When it comes to A, the issue that people talk about the most is...",kr:"A에 관해 사람들이 가장 많이 이야기하는 이슈는 ~이며, 이후 자신의 관련 경험으로 이어주기 (14~15번은 'I'보다 'They' 등 사람들·사회 기준 주어를 자주 쓰는 걸 추천)"}
+      {en:"When it comes to A, the issue that people talk about the most is...",kr:"A에 관해서라면, 사람들이 가장 많이 이야기하는 이슈는 ~이에요. (이후 내 관련 경험으로 연결)"}
     ]
   },
   {
-    cat:"시작 필러 · 생각 정리 / 과거 경험",
+    cat:"시작 / 마무리 필러",
     items:[
       {en:"Well, let me think for a second. When it comes to [topic], I'd say...",kr:"음, 잠깐 생각해 볼게요. [주제]에 관해서라면 제 생각엔…"},
-      {en:"Actually, a memorable experience that comes to mind is when...",kr:"사실 떠오르는 기억에 남는 경험은 ~했을 때예요."},
-      {en:"To be honest, I didn't expect that at first, because...",kr:"솔직히 처음엔 그걸 예상 못 했어요. 왜냐하면…"}
-    ]
-  },
-  {
-    cat:"마무리 필러 · 깔끔하게 말 맺기",
-    items:[
-      {en:"So overall, that's why I feel that way about it.",kr:"그래서 전반적으로, 제가 그 점에 대해 그렇게 느끼는 이유예요."},
-      {en:"All in all, it was a really meaningful experience for me.",kr:"종합하자면, 제게 정말 의미 있는 경험이었어요."},
-      {en:"That's pretty much all I wanted to share on this topic.",kr:"이 주제에 대해 제가 나누고 싶었던 이야기는 대략 이 정도예요."}
+      {en:"So overall, that's why I feel that way about it.",kr:"그래서 전반적으로, 제가 그 점에 대해 그렇게 느끼는 이유예요."}
     ]
   }
 ];
@@ -242,28 +353,19 @@ const FILLERS=[
 const FINAL_CHECKS=[
   "마이크 입력 음량과 이어폰/스피커 출력 소리를 확인했다",
   "질문 시점(현재 루틴 vs 과거 경험 vs 비교/이슈)에 맞춰 동사 시제를 전환할 준비가 됐다",
-  "롤플레이에서 질문 3~4개 또는 대안 2~3개 개수를 세며 말할 수 있다",
-  "14~15번은 'I'보다 'They/사람들·사회' 주어로 시야를 넓혀 말할 준비가 됐다",
-  "답변 길이 50초~1분 30초 목표와 '결론 → 이유 → 경험 → 마무리' 흐름을 떠올렸다"
+  "답변 길이 50초~1분 30초 목표와 '결론 → 이유 → 경험 → 마무리' 흐름 및 시작/마무리 필러를 떠올렸다"
 ];
 
-const WARMUP_MODES={
-  survey:{
-    label:"서베이 60초 워밍업",
-    opener:"Well, let me think for a second. When it comes to my daily routine and favorite activities, I'd say...",
-    cues:["현재 묘사·루틴 20초","구체적 에피소드 25초","마무리 한 줄 15초"]
-  },
-  rp:{
-    label:"롤플레이 60초 워밍업",
-    opener:"Can I ask you some questions? First, what kind of OOO do you recommend, and is there anything I need to watch out for?",
-    cues:["정보요청/질문 20초","문제·대안 2~3개 25초","과거 경험·마무리 15초"]
-  },
-  unexp:{
-    label:"돌발 60초 워밍업",
-    opener:"When it comes to this topic, the issue that people talk about the most is how they adapt to changes...",
-    cues:["They/비교 도입 20초","관련 경험·사례 25초","정리 마무리 15초"]
-  }
-};
+const DRILL_PROMPTS=[
+  {q:"What do you usually do when you go to a park or a cafe on weekends?",kw:"weekend, refresh, quiet, routine",sec:60},
+  {q:"Tell me about a memorable experience related to travel or trying something new.",kw:"first time, unexpected, solved, memorable",sec:60},
+  {q:"How has daily life or shopping changed compared to the past? Give examples.",kw:"difference, convenience, past vs. now, example",sec:60},
+  {q:"What are some issues people talk about regarding technology or the environment?",kw:"issue, daily life, personal experience, opinion",sec:60},
+  {q:"You need information about a service or reservation. What would you ask?",kw:"questions, available time, bring, recommend",sec:45}
+];
+
+const ALL_FILLER_ITEMS=FILLERS.flatMap(f=>f.items.map(it=>({...it,cat:f.cat})));
+const DRILL_KEYWORDS=["weekend routine","first experience","past vs. now","unexpected problem","recommend & ask","pros & cons","personal opinion","step-by-step"];
 
 const $=s=>document.querySelector(s),r=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
@@ -290,8 +392,9 @@ const S={
   fSurvey:"RANDOM",fRp:"RANDOM",fUnexp:"RANDOM",
   noteTab:"growth",
   finalFilter:"ALL",
+  finalOpen:{alert:false,check:false,drill:false,survey:false,rp:false,unexp:false,fillers:false},
   finalChecks:Array(FINAL_CHECKS.length).fill(false),
-  warmup:{mode:"survey",sec:60,running:false,iv:0},
+  drill:{mode:"question",sec:60,total:60,running:false,iv:0,qIdx:0,filler:ALL_FILLER_ITEMS[0],kw:DRILL_KEYWORDS[0]},
   qs:[],i:0,ans:[],ph:0,sec:0,tx:"",interim:"",srStatus:"",show:false,rp:false,modeLabel:"전체 모의고사",examKind:"full",
   hist:loadArr("opic_exam_v1"),items:[],fb:[],fbTx:[],
   notes:loadArr("opic_notes_v1"),ex:loadArr("opic_ex_v1"),
@@ -301,64 +404,86 @@ const S={
   micTest:{active:false,stream:null,ctx:null,raf:0,mr:null,chunks:[],url:"",msg:""}
 };
 
-function stopWarmup(){
-  clearInterval(S.warmup.iv);
-  S.warmup.iv=0;
-  S.warmup.running=false;
+function stopDrill(){
+  clearInterval(S.drill.iv);
+  S.drill.iv=0;
+  S.drill.running=false;
 }
 
-function toggleWarmup(){
-  const w=S.warmup;
-  if(w.running){
-    stopWarmup();
-    updateWarmupUI();
+function nextDrillSample(){
+  const d=S.drill;
+  d.qIdx=(d.qIdx+1)%DRILL_PROMPTS.length;
+  d.filler=r(ALL_FILLER_ITEMS);
+  d.kw=r(DRILL_KEYWORDS);
+}
+
+function resetDrill(mode){
+  stopDrill();
+  const d=S.drill;
+  if(mode) d.mode=mode;
+  nextDrillSample();
+  d.total=d.mode==="question"?DRILL_PROMPTS[d.qIdx].sec:60;
+  d.sec=d.total;
+  updateDrillUI();
+}
+
+function toggleDrill(){
+  const d=S.drill;
+  if(d.running){
+    stopDrill();
+    updateDrillUI();
     return;
   }
-  if(w.sec<=0) w.sec=60;
-  w.running=true;
-  updateWarmupUI();
-  w.iv=setInterval(()=>{
-    if(!w.running) return;
-    w.sec--;
-    if(w.sec<=0){
-      w.sec=0;
-      stopWarmup();
+  if(d.sec<=0) d.sec=d.total||60;
+  d.running=true;
+  updateDrillUI();
+  d.iv=setInterval(()=>{
+    if(!d.running) return;
+    d.sec--;
+    if(d.sec<=0){
+      d.sec=0;
+      stopDrill();
     }
-    updateWarmupUI();
+    updateDrillUI();
   },1000);
 }
 
-function resetWarmup(mode){
-  stopWarmup();
-  if(mode) S.warmup.mode=mode;
-  S.warmup.sec=60;
-  updateWarmupUI();
-}
-
-function updateWarmupUI(){
-  const box=$("#warmup_box");
+function updateDrillUI(){
+  const box=$("#drill_box");
   if(!box) return;
-  const w=S.warmup;
-  const cfg=WARMUP_MODES[w.mode]||WARMUP_MODES.survey;
-  const pct=Math.max(0,Math.min(100,Math.round((60-w.sec)/60*100)));
+  const d=S.drill;
+  const pr=DRILL_PROMPTS[d.qIdx]||DRILL_PROMPTS[0];
+  const tot=d.total||60;
+  const pct=Math.max(0,Math.min(100,Math.round((tot-d.sec)/tot*100)));
+
+  const contentHtml=d.mode==="question"
+    ?`<div class="subtopic-box" style="margin-top:8px">
+        <div class="subtopic-title">랜덤 질문 (${tot}초 안에 핵심 완성)</div>
+        <div class="content-txt"><b>"${esc(pr.q)}"</b></div>
+        <div class="mu" style="margin-top:4px">키워드 힌트: ${esc(pr.kw)}</div>
+      </div>`
+    :`<div class="subtopic-box" style="margin-top:8px">
+        <div class="subtopic-title">랜덤 필러 + 키워드 조합 (${tot}초)</div>
+        <div class="content-txt"><b>필러:</b> "${esc(d.filler.en)}" <span class="mu">(${esc(d.filler.kr)})</span></div>
+        <div style="margin-top:6px"><span class="tag ih">키워드: ${esc(d.kw)}</span> <span class="tag">${esc(d.filler.cat.split("·")[0])}</span></div>
+      </div>`;
+
   box.innerHTML=`
     <div class="row">
-      ${Object.entries(WARMUP_MODES).map(([k,v])=>`<button class="chip ${w.mode===k?"on":""}" onclick="resetWarmup('${k}')">${v.label.replace(" 60초 워밍업","")}</button>`).join("")}
+      <button class="chip ${d.mode==="question"?"on":""}" onclick="resetDrill('question')">랜덤 질문 시간 제한</button>
+      <button class="chip ${d.mode==="filler"?"on":""}" onclick="resetDrill('filler')">랜덤 필러 + 키워드</button>
+      <button class="chip" onclick="nextDrillSample();S.drill.total=S.drill.mode==='question'?DRILL_PROMPTS[S.drill.qIdx].sec:60;S.drill.sec=S.drill.total;updateDrillUI()">🎲 새 문제/조합</button>
     </div>
-    <div class="pill-box">
-      <div class="mu">추천 시작 멘트 (${cfg.label})</div>
-      <div style="margin-top:4px"><b>"${esc(cfg.opener)}"</b> <button class="chip no-print" style="padding:2px 8px;font-size:12px" data-copy="${esc(cfg.opener)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button></div>
-      <div class="row" style="margin-top:8px">${cfg.cues.map(c=>`<span class="tag">${esc(c)}</span>`).join("")}</div>
-    </div>
+    ${contentHtml}
     <div class="row" style="justify-content:space-between;margin-top:10px">
-      <div class="timer" id="warmup_timer">${fmt(w.sec)}</div>
+      <div class="timer">${fmt(d.sec)}</div>
       <div class="row">
-        <button class="b ${w.running?"r":"p"}" onclick="toggleWarmup()">${w.running?"⏸ 일시정지":"▶ 60초 시작"}</button>
-        <button class="b" onclick="resetWarmup()">↺ 초기화</button>
+        <button class="b ${d.running?"r":"p"}" onclick="toggleDrill()">${d.running?"⏸ 일시정지":"▶ 시작"}</button>
+        <button class="b" onclick="resetDrill()">↺ 리셋</button>
       </div>
     </div>
-    <div class="bar"><i style="width:${pct}%;background:${w.sec===0?"var(--ok)":"var(--ac)"}"></i></div>
-    <div class="mu">${w.sec===0?"60초 말문 트기 완료! 실제 시험이나 다음 콤보로 넘어가 보세요.":w.running?"부담 없이 영어로 소리 내어 말해보세요.":"버튼을 눌러 60초 워밍업 타이머를 시작하세요."}</div>
+    <div class="bar"><i style="width:${pct}%;background:${d.sec===0?"var(--ok)":"var(--ac)"}"></i></div>
+    <div class="mu">${d.sec===0?"시간 종료! '새 문제/조합'을 눌러 다음 드릴로 이어가세요.":d.running?"제한 시간 안에 소리 내어 말해보세요.":"시작을 누르면 카운트다운이 시작됩니다."}</div>
   `;
 }
 
@@ -693,7 +818,7 @@ async function shareReport(){
 function exportMastersDoc(){
   if(!S.masters.length){alert("내보낼 정리본이 없습니다.");return}
   const body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 총 ${S.masters.length}개 완성 스크립트</p>`+
-    S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(m.topic))}] (${esc(m.est)})</h2>
+    S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})</h2>
       <p><b>Q.</b> ${esc(m.q)}</p>
       <p><b>완성 스크립트:</b><br>${esc(m.polished||m.orig)}</p>
       ${m.phrases&&m.phrases.length?`<p class="mu">핵심 표현: ${m.phrases.map(esc).join(" / ")}</p>`:""}</div>`).join("");
@@ -704,7 +829,7 @@ function exportMastersDoc(){
 
 async function shareMasters(){
   if(!S.masters.length){alert("공유할 정리본이 없습니다.");return}
-  const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(m.topic)} · ${m.est}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
+  const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(effectiveTopic(m))} · ${m.est}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
   if(navigator.share){
     try{await navigator.share({title:"OPIc 완성 스크립트 정리본",text:txt});return}catch(e){if(e.name==="AbortError")return}
   }
@@ -717,7 +842,7 @@ async function shareMasters(){
 function exportAllDoc(){
   let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 시험 기록 ${S.hist.length}회 · 정리본 ${S.masters.length}개 · 이야기 ${S.notes.length}개 · 표현 ${S.ex.length}개</p>`;
   if(S.masters.length){
-    body+=`<h1>1. 완성 스크립트 정리본</h1>`+S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(m.topic))}] (${esc(m.est)})</h2><p><b>Q.</b> ${esc(m.q)}</p><p>${esc(m.polished||m.orig)}</p></div>`).join("");
+    body+=`<h1>1. 완성 스크립트 정리본</h1>`+S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})</h2><p><b>Q.</b> ${esc(m.q)}</p><p>${esc(m.polished||m.orig)}</p></div>`).join("");
   }
   if(S.notes.length){
     body+=`<h1>2. 공용 이야기</h1>`+S.notes.map(n=>`<div class="box"><h2>${esc(n.t)}</h2><p class="mu">키워드: ${esc(n.k)}</p><p>${esc(n.f)}</p></div>`).join("");
@@ -734,14 +859,16 @@ function exportAllDoc(){
 }
 
 function buildFinalSummaryText(){
-  const lines=["[OPIc 최종 점검 요약 · 주의보/워밍업/소재/필러]", ""];
+  const lines=["[OPIc 최종 점검 요약 · 소재 & 필러]", ""];
   FINAL_MATERIA.forEach(m=>{
     lines.push(`■ ${m.title}`);
-    lines.push(m.summary);
-    m.points.forEach(p=>lines.push(`- ${p.sub}: ${p.desc} | 예시: "${p.sample}"`));
+    m.topics.forEach(t=>{
+      lines.push(`  [주제: ${t.name}]`);
+      t.subs.forEach(s=>lines.push(`    - ${s.sub}: ${s.desc} | 예시: "${s.sample}"`));
+    });
     lines.push("");
   });
-  lines.push("■ 시작 / 마무리 / 상황별 필러 & 도입부");
+  lines.push("■ 필러 모음");
   FILLERS.forEach(f=>{
     lines.push(`- [${f.cat}]`);
     f.items.forEach(it=>lines.push(`  • ${it.en} (${it.kr})`));
@@ -758,8 +885,8 @@ function copyFinalGuide(){
 
 function exportFinalDoc(){
   let body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 목표 ${LV[S.lv]} 최종 점검용 소재 및 필러 정리</p>`;
-  body+=`<h1>1. 항목별 소재 체크리스트</h1>`+FINAL_MATERIA.map(m=>`<div class="box"><h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p><ul>${m.points.map(p=>`<li><b>${esc(p.sub)}:</b> ${esc(p.desc)}<br><span class="mu">예시: "${esc(p.sample)}"</span></li>`).join("")}</ul></div>`).join("");
-  body+=`<h1>2. 시작 / 마무리 / 상황별 필러 & 도입부</h1>`+FILLERS.map(f=>`<div class="box"><h2>${esc(f.cat)}</h2><ul>${f.items.map(it=>`<li><b>${esc(it.en)}</b> <span class="mu">- ${esc(it.kr)}</span></li>`).join("")}</ul></div>`).join("");
+  body+=`<h1>1. 항목별 소재</h1>`+FINAL_MATERIA.map(m=>`<div class="box"><h2>${esc(m.title)}</h2>`+m.topics.map(t=>`<h3>주제: ${esc(t.name)}</h3><ul>${t.subs.map(s=>`<li><b>${esc(s.sub)}:</b> ${esc(s.desc)}<br><span class="mu">예시: "${esc(s.sample)}"</span></li>`).join("")}</ul>`).join("")+`</div>`).join("");
+  body+=`<h1>2. 필러 모음</h1>`+FILLERS.map(f=>`<div class="box"><h2>${esc(f.cat)}</h2><ul>${f.items.map(it=>`<li><b>${esc(it.en)}</b> <span class="mu">- ${esc(it.kr)}</span></li>`).join("")}</ul></div>`).join("");
   const html=buildDocHtml("OPIc 최종 점검 요약 (소재 · 필러)", body);
   const blob=new Blob(["\ufeff",html],{type:"application/msword;charset=utf-8"});
   downloadBlob(blob, `OPIc_최종점검_${new Date().toISOString().slice(0,10)}.doc`);
@@ -768,7 +895,7 @@ function exportFinalDoc(){
 /* Navigation */
 const nav=on=>{
   if(on!=="home") stopMicTest(true);
-  if(on!=="finalTab") stopWarmup();
+  if(on!=="finalTab") stopDrill();
   if(!on){$("#nav").innerHTML="";return}
   const tabs=[
     ["home","홈"],
@@ -869,10 +996,12 @@ function pushMasterItem(it, auto=false){
   if(!tx) return false;
   if(S.masters.some(m=>m.q===it.q && m.orig===tx)) return false;
   const g=it.res;
+  const resolvedTopic=it.t===null?detectCustomTopic(it):(it.topic||"general");
   S.masters.unshift({
     id:Date.now()+"_"+Math.random().toString(36).slice(2,6),
     ts:Date.now(),
-    topic:it.topic||"general",
+    topic:resolvedTopic,
+    customTopic:it.t===null?resolvedTopic:"",
     t:it.t,
     q:it.q,
     est:g&&LV.includes(g.est)?g.est:"수동저장",
@@ -892,6 +1021,15 @@ function sendToMaster(idx){
   }else{
     alert("이미 정리본에 저장된 답변입니다.");
   }
+}
+
+function moveMasterTopic(idx, newTopic){
+  const m=S.masters[idx];if(!m)return;
+  m.topic=newTopic;
+  m.customTopic=newTopic;
+  svM();
+  S.mFilter=newTopic;
+  masters();
 }
 
 /* Learner Context */
@@ -1006,7 +1144,7 @@ function home(){
     </button>
     <button class="menu-btn" onclick="finalTab()">
       <b>🏁 최종</b>
-      <span class="mu">주의보 · 60초 워밍업 · 소재 & 필러</span>
+      <span class="mu">점검 · 드릴 · 소재 & 필러</span>
     </button>
   </div>`;
   updateMicTestUI();
@@ -1182,14 +1320,23 @@ function delH(i){S.hist.splice(i,1);store();noteMenu("history")}
 /* 3. MASTERS TAB */
 function masters(){
   nav("masters");
-  const topics=[...new Set(S.masters.map(m=>m.topic||"general"))];
-  const filterChips=`<button class="chip ${S.mFilter==="ALL"?"on":""}" onclick="S.mFilter='ALL';masters()">전체 (${S.masters.length})</button>`+
-    topics.map(tp=>`<button class="chip ${S.mFilter===tp?"on":""}" onclick="S.mFilter='${esc(tp)}';masters()">${esc(topicLabel(tp))} (${S.masters.filter(m=>(m.topic||"general")===tp).length})</button>`).join("");
+  const allTopics=[
+    ...HOME_SURVEY,
+    ...ALL_ACTS,
+    ...POOL,
+    "직접 입력 · 기타"
+  ];
+  const presentTopics=[...new Set(S.masters.map(m=>effectiveTopic(m)))];
+  if(S.mFilter!=="ALL" && !presentTopics.includes(S.mFilter)) S.mFilter="ALL";
 
-  const list=S.mFilter==="ALL"?S.masters:S.masters.filter(m=>(m.topic||"general")===S.mFilter);
+  const filterChips=`<button class="chip ${S.mFilter==="ALL"?"on":""}" onclick="S.mFilter='ALL';masters()">전체 (${S.masters.length})</button>`+
+    presentTopics.map(tp=>`<button class="chip ${S.mFilter===tp?"on":""}" onclick="S.mFilter='${esc(tp)}';masters()">${esc(topicLabel(tp))} (${S.masters.filter(m=>effectiveTopic(m)===tp).length})</button>`).join("");
+
+  const list=S.mFilter==="ALL"?S.masters:S.masters.filter(m=>effectiveTopic(m)===S.mFilter);
+  const topicOptions=allTopics.map(tp=>`<option value="${esc(tp)}">${esc(topicLabel(tp))}</option>`).join("");
 
   $("#app").innerHTML=`<h1>정리본 · 주제별 완성 스크립트</h1>
-  <div class="mu" style="margin-bottom:8px">AI 채점에서 <b>IH 등급 이상</b>으로 인정받은 완성 스크립트가 주제별로 모입니다. (리포트에서 수동으로 보낸 답변도 함께 관리됩니다)</div>
+  <div class="mu" style="margin-bottom:8px">IH 이상 완성 스크립트입니다. <b>직접 입력</b> 항목은 주제별로 자동 구분되며, 카드의 <b>주제 이동</b> 선택이나 상단 필터로 바로 이동할 수 있습니다.</div>
   ${S.masters.length?`<div class="row no-print" style="margin-bottom:8px">
     <button class="b" onclick="exportMastersDoc()">📄 Word(.doc) 저장</button>
     <button class="b" onclick="window.print()">🖨 PDF 저장</button>
@@ -1197,13 +1344,26 @@ function masters(){
   </div><div class="row no-print" style="margin-bottom:10px">${filterChips}</div>`:""}
   ${list.length?list.map(m=>{
     const realIdx=S.masters.indexOf(m);
+    const tp=effectiveTopic(m);
     const hasDiff=m.polished && m.polished!==m.orig;
+    const isCustom=m.t===null || m.topic==="custom script" || !!m.customTopic;
     return `<div class="card" style="border-color:var(--ok)">
       <div class="row" style="justify-content:space-between">
-        <div><span class="tag ih">${esc(m.est)}</span><span class="tag">${esc(topicLabel(m.topic))}</span><span class="tag">${tyTag(m.t)}</span></div>
+        <div>
+          <span class="tag ih">${esc(m.est)}</span>
+          <button class="chip" style="padding:2px 9px;font-size:12px;border-color:var(--ac);color:var(--ac)" onclick="S.mFilter='${esc(tp)}';masters()">${esc(topicLabel(tp))} →</button>
+          <span class="tag">${tyTag(m.t)}</span>
+        </div>
         <span class="mu">${new Date(m.ts).toLocaleDateString("ko-KR")}</span>
       </div>
-      <div class="mu" style="margin-top:6px"><b>Q.</b> ${esc(m.q)}</div>
+      ${isCustom?`<div class="row no-print" style="margin-top:6px;flex-wrap:nowrap">
+        <span class="mu" style="white-space:nowrap">주제 이동:</span>
+        <select onchange="if(this.value)moveMasterTopic(${realIdx},this.value)" style="padding:6px 8px;font-size:13px">
+          <option value="">다른 주제로 이동…</option>
+          ${topicOptions}
+        </select>
+      </div>`:""}
+      <div class="mu" style="margin-top:8px"><b>Q.</b> ${esc(m.q)}</div>
       <div style="margin-top:8px"><b>${hasDiff?"교정 반영 완성본":"내 완성 스크립트"}</b></div>
       <p style="background:var(--bg);padding:10px;border-radius:10px;margin:6px 0">${esc(m.polished||m.orig)}</p>
       ${hasDiff?`<details><summary>원본 발화 보기</summary><p class="mu">${esc(m.orig)}</p></details>`:""}
@@ -1229,128 +1389,141 @@ function delMaster(idx){
   S.masters.splice(idx,1);svM();masters();
 }
 
-/* 4. FINAL TAB */
-function buildAlertCard(){
+/* 4. FINAL TAB (간략화 아코디언 + 계층 색상/크기 구분 + 랜덤 질문/필러 드릴) */
+function togFinalOpen(key){
+  stopDrill();
+  S.finalOpen[key]=!S.finalOpen[key];
+  finalTab();
+}
+
+function accCard(key, title, desc, bodyHtml, badge=""){
+  const open=!!S.finalOpen[key];
+  return `<div class="acc-card">
+    <button class="acc-head" onclick="togFinalOpen('${key}')">
+      <div>
+        <div class="acc-title">${esc(title)} ${badge?`<span class="tag">${esc(badge)}</span>`:""}</div>
+        <div class="acc-desc">${esc(desc)}</div>
+      </div>
+      <span class="tag">${open?"접기 ▲":"열기 ▼"}</span>
+    </button>
+    ${open?`<div class="acc-body">${bodyHtml}</div>`:""}
+  </div>`;
+}
+
+function buildAlertBody(){
   const cats={};
   S.hist.forEach(h=>h.items.forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{if(g.cat)cats[g.cat]=(cats[g.cat]||0)+1})}));
   const topWeak=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,2);
   const weakText=topWeak.length
     ?topWeak.map(([k,c])=>`${CATKR[k]||k} (${c}회)`).join(", ")
-    :"누적 오류 데이터 없음 — 시제 전환·관사·복수형 실수에 주의";
+    :"누적 오류 데이터 없음";
 
-  const masterTopics=[...new Set(S.masters.map(m=>m.topic||"general"))].slice(0,5);
+  const masterTopics=[...new Set(S.masters.map(m=>effectiveTopic(m)))].slice(0,5);
   const weaponText=masterTopics.length
     ?masterTopics.map(t=>topicLabel(t)).join(" · ")
-    :"아직 IH 이상 스크립트 없음 — 정리본/노트에 핵심 소재를 먼저 쌓아두세요";
-
-  const doneCnt=S.finalChecks.filter(Boolean).length;
+    :"아직 IH 이상 스크립트 없음";
 
   return `
-    <div class="card" style="border-color:var(--wn)">
-      <div class="row" style="justify-content:space-between">
-        <b>🚨 시험장 주의보 · 내 기록 연동</b>
-        <span class="tag strict">목표 ${LV[S.lv]}</span>
-      </div>
-      <div class="pill-box">
-        <div><b>오늘 가장 조심할 문법 포인트:</b> ${esc(weakText)}</div>
-        <div class="mu" style="margin-top:4px">14~15번(비교·대조 / 이슈·관심사)은 <b>'I'보다 'They'·사람들·사회 기준</b>으로 말하고, 롤플레이는 질문·대안 개수를 놓치지 마세요.</div>
-      </div>
-      <div class="pill-box">
-        <div><b>확보된 완성/핵심 주제 (${S.masters.length}개 스크립트):</b></div>
-        <div class="mu" style="margin-top:4px">${esc(weaponText)}</div>
+    <div class="topic-block">
+      <div class="topic-h"><span>오늘 가장 조심할 문법 포인트</span><span class="tag strict">목표 ${LV[S.lv]}</span></div>
+      <div class="subtopic-box">
+        <div class="content-txt"><b>${esc(weakText)}</b></div>
       </div>
     </div>
-
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <b>⏱ 시험 직전 15분 체크리스트</b>
-        <span class="tag ${doneCnt===FINAL_CHECKS.length?"ih":""}">${doneCnt} / ${FINAL_CHECKS.length} 완료</span>
+    <div class="topic-block">
+      <div class="topic-h"><span>확보된 주제 (${S.masters.length}개)</span></div>
+      <div class="subtopic-box">
+        <div class="content-txt">${esc(weaponText)}</div>
       </div>
-      <div class="mu" style="margin-top:4px">입실 전 한 번씩 눌러보며 발화 세팅과 멘탈을 정리하세요.</div>
-      ${FINAL_CHECKS.map((txt,idx)=>`
-        <label class="chk-item">
-          <input type="checkbox" ${S.finalChecks[idx]?"checked":""} onchange="S.finalChecks[${idx}]=this.checked;finalTab()">
-          <span>${esc(txt)}</span>
-        </label>
-      `).join("")}
-      <div class="row no-print" style="margin-top:8px">
-        <button class="chip" onclick="S.finalChecks=Array(FINAL_CHECKS.length).fill(false);finalTab()">체크 초기화</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <b>🎙 콤보별 60초 말문 트기 (워밍업)</b>
-      <div class="mu" style="margin-top:4px">본 시험 들어가기 전 1분 동안 소리 내어 발화 근육과 호흡을 여는 연습입니다.</div>
-      <div id="warmup_box"></div>
     </div>
   `;
+}
+
+function buildCheckBody(){
+  const doneCnt=S.finalChecks.filter(Boolean).length;
+  return `
+    <div class="row" style="justify-content:space-between;margin-top:10px">
+      <span class="mu">진행률</span>
+      <span class="tag ${doneCnt===FINAL_CHECKS.length?"ih":""}">${doneCnt} / ${FINAL_CHECKS.length} 완료</span>
+    </div>
+    ${FINAL_CHECKS.map((txt,idx)=>`
+      <label class="chk-item">
+        <input type="checkbox" ${S.finalChecks[idx]?"checked":""} onchange="S.finalChecks[${idx}]=this.checked;finalTab()">
+        <span>${esc(txt)}</span>
+      </label>
+    `).join("")}
+    <div class="row no-print" style="margin-top:8px">
+      <button class="chip" onclick="S.finalChecks=Array(FINAL_CHECKS.length).fill(false);finalTab()">체크 초기화</button>
+    </div>
+  `;
+}
+
+function buildMateriaBody(id){
+  const m=FINAL_MATERIA.find(x=>x.id===id);
+  if(!m) return "";
+  return m.topics.map(t=>`
+    <div class="topic-block">
+      <div class="topic-h"><span>📌 ${esc(t.name)}</span></div>
+      ${t.subs.map(s=>`
+        <div class="subtopic-box">
+          <div class="subtopic-title">▸ ${esc(s.sub)}</div>
+          <div class="content-txt">${esc(s.desc)}</div>
+          <div class="sample-box">
+            <span class="mu">예시:</span> ${esc(s.sample)}
+            <button class="chip no-print" style="margin-left:6px;padding:2px 8px;font-size:12px" data-copy="${esc(s.sample)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `).join("");
+}
+
+function buildFillersBody(){
+  return FILLERS.map(f=>`
+    <div class="topic-block">
+      <div class="topic-h"><span>💬 ${esc(f.cat)}</span></div>
+      ${f.items.map(it=>`
+        <div class="subtopic-box">
+          <div class="subtopic-title">${esc(it.en)} <button class="chip no-print" style="margin-left:4px;padding:2px 8px;font-size:12px" data-copy="${esc(it.en)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button></div>
+          <div class="content-txt mu">${esc(it.kr)}</div>
+        </div>
+      `).join("")}
+    </div>
+  `).join("");
 }
 
 function finalTab(){
   nav("finalTab");
   const filterTabs=[
-    ["ALL","전체 보기"],
+    ["ALL","전체"],
+    ["alert","주의보"],
+    ["check","체크리스트"],
+    ["drill","랜덤 드릴"],
     ["survey","서베이 소재"],
     ["rp","롤플레잉 소재"],
     ["unexp","돌발 소재"],
-    ["fillers","시작·마무리 필러"]
+    ["fillers","필러"]
   ];
   const bar=`<div class="subtab no-print">${filterTabs.map(t=>`<button class="chip ${S.finalFilter===t[0]?"on":""}" onclick="S.finalFilter='${t[0]}';finalTab()">${t[1]}</button>`).join("")}</div>`;
 
-  const showPrep=S.finalFilter==="ALL";
-  const showMateria=S.finalFilter==="ALL"||["survey","rp","unexp"].includes(S.finalFilter);
-  const materiaList=S.finalFilter==="ALL"?FINAL_MATERIA:FINAL_MATERIA.filter(x=>x.id===S.finalFilter);
-  const showFillers=S.finalFilter==="ALL"||S.finalFilter==="fillers";
-
-  const materiaHtml=showMateria?materiaList.map(m=>`
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <b>${esc(m.title)}</b>
-        <span class="tag">${esc(m.badge)}</span>
-      </div>
-      <div class="mu" style="margin-top:4px">${esc(m.summary)}</div>
-      <ul class="guide-list">
-        ${m.points.map(p=>`<li>
-          <b>${esc(p.sub)}</b> — ${esc(p.desc)}
-          <div class="pill-box">
-            <span class="mu">점검 뼈대:</span> ${esc(p.sample)}
-            <button class="chip no-print" style="margin-left:6px;padding:3px 9px;font-size:12px" data-copy="${esc(p.sample)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button>
-          </div>
-        </li>`).join("")}
-      </ul>
-    </div>
-  `).join(""):"";
-
-  const fillerHtml=showFillers?`
-    <div class="card">
-      <b>💬 상황별 · 시작 · 마무리 필러 & 도입부 모음</b>
-      <div class="mu" style="margin-top:4px">정보요청(단순/구매/약속·예약), 비교·대조, 이슈·관심사 도입부와 시작·마무리 필러를 한눈에 확인하세요.</div>
-      ${FILLERS.map(f=>`
-        <div style="margin-top:12px">
-          <b>${esc(f.cat)}</b>
-          <ul class="guide-list">
-            ${f.items.map(it=>`<li>
-              <div><b>${esc(it.en)}</b> <button class="chip no-print" style="padding:2px 8px;font-size:12px" data-copy="${esc(it.en)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.copy);this.textContent='복사됨'">복사</button></div>
-              <div class="mu">${esc(it.kr)}</div>
-            </li>`).join("")}
-          </ul>
-        </div>
-      `).join("")}
-    </div>
-  `:"";
+  const show=k=>S.finalFilter==="ALL"||S.finalFilter===k;
 
   $("#app").innerHTML=`<h1>최종 · 직전 점검 & 필러</h1>
   <div class="row no-print" style="margin-bottom:8px">
-    <button class="b" onclick="copyFinalGuide()">📋 전체 요약 복사</button>
-    <button class="b" onclick="exportFinalDoc()">📄 Word(.doc) 저장</button>
+    <button class="b" onclick="copyFinalGuide()">📋 요약 복사</button>
+    <button class="b" onclick="exportFinalDoc()">📄 Word(.doc)</button>
     <button class="b" onclick="window.print()">🖨 PDF / 인쇄</button>
   </div>
   ${bar}
-  ${showPrep?buildAlertCard():""}
-  ${materiaHtml}
-  ${fillerHtml}`;
+  ${show("alert")?accCard("alert","🚨 시험장 주의보","누적 취약 문법과 확보된 주제를 확인합니다.",buildAlertBody()):""}
+  ${show("check")?accCard("check","✅ 시험 직전 체크리스트","마이크·음량·시제·답변 구조를 점검합니다.",buildCheckBody()):""}
+  ${show("drill")?accCard("drill","⚡ 랜덤 질문 · 필러+키워드 드릴","제한 시간 내 답변 연습 또는 랜덤 필러+키워드 조합을 연습합니다.",`<div id="drill_box"></div>`):""}
+  ${show("survey")?accCard("survey","🗂 서베이 주제별 소재","거주·가족·집안일, 여가·취미, 운동·휴가 소재입니다.",buildMateriaBody("survey"),"서베이"):""}
+  ${show("rp")?accCard("rp","🎭 롤플레잉 상황별 소재","질문·정보 요청, 문제·대안 제시, 과거 유사 경험 소재입니다.",buildMateriaBody("rp"),"롤플레잉"):""}
+  ${show("unexp")?accCard("unexp","🎲 돌발 주제 소재","비교·대조, 이슈·관심사, 경험 연결 소재입니다.",buildMateriaBody("unexp"),"돌발"):""}
+  ${show("fillers")?accCard("fillers","💬 필러 모음","단순정보·구매·약속/예약, 비교·이슈, 시작/마무리 필러입니다.",buildFillersBody()):""}`;
 
-  if(showPrep) updateWarmupUI();
+  if(show("drill") && S.finalOpen.drill) updateDrillUI();
 }
 
 /* questions & exam flow */
