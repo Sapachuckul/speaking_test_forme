@@ -426,6 +426,11 @@ const tyTag=t=>t===0?"자기소개":t?TY[t].split("(")[0]:"직접 입력";
 const topicLabel=t=>KR_TOPIC[t]?`${KR_TOPIC[t]} (${t})`:(POOL_KR[t]||t||"기타");
 const isIHPlus=est=>est==="IH"||est==="AL";
 const isFullExam=h=>h.kind==="full" || (!h.kind && ((h.modeLabel||"").includes("전체") || (Array.isArray(h.items)&&h.items.length>=15)));
+const isMainOrCustomExam=h=>{
+  const lbl=String(h.modeLabel||"");
+  if(lbl.includes("집중")) return false;
+  return isFullExam(h) || lbl.includes("직접 입력") || (Array.isArray(h.items) && h.items.some(x=>x.t===null));
+};
 
 function loadArr(k){try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
 function loadObj(k){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v&&typeof v==="object"?v:null}catch(e){return null}}
@@ -435,6 +440,7 @@ const S={
   ghToken:localStorage.getItem("opic_gh_token")||"",
   gistId:localStorage.getItem("opic_gist_id")||"",
   syncMsg:"",
+  apiOpen:false,
   customTxt:localStorage.getItem("opic_custom_v1")||"",
   strict:localStorage.getItem("opic_strict_v1")==="1",
   playMode:localStorage.getItem("opic_play_mode")||"real",
@@ -885,7 +891,7 @@ async function shareReport(){
 function exportMastersDoc(){
   if(!S.masters.length){alert("내보낼 스크립트가 없습니다.");return}
   const body=`<p class="mu">출력일: ${new Date().toLocaleString("ko-KR")} · 총 ${S.masters.length}개 완성 스크립트</p>`+
-    S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})${isSharedOk(m)?" [메모/공용 가능]":""}</h2>
+    S.masters.map((m,i)=>`<div class="box"><h2>${i+1}. [${esc(topicLabel(effectiveTopic(m)))}] (${esc(m.est)})${isSharedOk(m)?" [공용 가능]":""}</h2>
       <p><b>Q.</b> ${esc(m.q)}</p>
       <p><b>완성 스크립트:</b><br>${esc(m.polished||m.orig)}</p>
       ${m.phrases&&m.phrases.length?`<p class="mu">핵심 표현: ${m.phrases.map(esc).join(" / ")}</p>`:""}</div>`).join("");
@@ -896,7 +902,7 @@ function exportMastersDoc(){
 
 async function shareMasters(){
   if(!S.masters.length){alert("공유할 스크립트가 없습니다.");return}
-  const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(effectiveTopic(m))} · ${m.est}${isSharedOk(m)?" · 메모/공용 가능":""}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
+  const txt=S.masters.map((m,i)=>`${i+1}. [${topicLabel(effectiveTopic(m))} · ${m.est}${isSharedOk(m)?" · 공용 가능":""}]\nQ: ${m.q}\nA: ${m.polished||m.orig}`).join("\n\n");
   if(navigator.share){
     try{await navigator.share({title:"OPIc 완성 스크립트 정리본",text:txt});return}catch(e){if(e.name==="AbortError")return}
   }
@@ -1014,7 +1020,7 @@ function buildCurrentStatusCard(){
   </div>`;
 }
 
-/* Home Screen: Mic&Speaker -> Target/Difficulty -> Survey -> Mode -> Tab Buttons -> Current Status -> API Key & Backup/Sync */
+/* Home Screen: Current Status -> Mic&Speaker -> Target/Difficulty -> Survey -> Mode -> Tab Buttons -> Compact API Key & Backup/Sync */
 function home(){
   nav("home");
   const draft=loadObj("opic_draft_v1");
@@ -1039,6 +1045,8 @@ function home(){
         </div>
       </div>
     </div>`:""}
+
+    ${buildCurrentStatusCard()}
 
     <div class="card">
       <b>🎙 마이크 & 스피커 점검</b>
@@ -1066,6 +1074,7 @@ function home(){
         <span class="mu">적용 자가 난이도: <b>${dif()} / 6</b></span>
         <button class="chip ${S.strict?"on":""}" onclick="togStrict(home)">${S.strict?"🔥 실전 칼채점관 ON":"일반 채점 모드"}</button>
       </div>
+      <div class="mu" style="margin-top:4px">※ <b>실전 칼채점관:</b> 실제 ACTFL 채점 기준에 맞춰 시제·문단 구성·과제 누락을 엄격히 감점해 보수적으로 평가합니다.</div>
     </div>
 
     <div class="card">
@@ -1080,7 +1089,7 @@ function home(){
       <div class="row" style="justify-content:space-between">
         <div>
           <b>모드 선택</b>
-          <div class="mu">${S.playMode==="study"?"학습모드: 질문 글자 기본 표시 · 여유롭게 연습":"실전모드: 실제 시험처럼 질문 글자 블러 · 실전 감각"}</div>
+          <div class="mu"><b>실전모드:</b> 문제 글자 가림(청취 중심) · <b>학습모드:</b> 문제 글자 표시(구조 연습)</div>
         </div>
         ${modeButtonsHtml("home")}
       </div>
@@ -1093,27 +1102,33 @@ function home(){
     <div class="menu-grid">
       <button class="menu-btn" onclick="testMenu()"><b>🎯 시험 메뉴</b><span class="mu">서베이 · 롤플레이 · 돌발 · 직접 입력</span></button>
       <button class="menu-btn" onclick="noteMenu()"><b>📓 기록</b><span class="mu">시험 기록(${S.hist.length}) · 공용 이야기(${S.notes.length}) · 표현(${S.ex.length})</span></button>
-      <button class="menu-btn" onclick="masters()"><b>📑 스크립트</b><span class="mu">주제별 완성 스크립트 & 메모 모아보기</span></button>
+      <button class="menu-btn" onclick="masters()"><b>📑 스크립트</b><span class="mu">주제별 완성 스크립트 & 공용 모아보기</span></button>
       <button class="menu-btn" onclick="finalTab()"><b>✅ 최종 점검</b><span class="mu">체크리스트 · 드릴 · 소재 · 필러</span></button>
     </div>
 
-    <div style="margin-top:12px">${buildCurrentStatusCard()}</div>
-
-    <div class="card">
-      <b>API 키 & 백업 / 동기화</b>
-      <div class="mu" style="margin-top:4px">Gemini API 키 (입력 즉시 자동 저장 · 별도 저장란 없음)</div>
-      <input type="password" value="${esc(S.key)}" placeholder="AIza..." oninput="svKey(this.value)" onchange="svKey(this.value)" style="margin-top:4px">
-
-      <div class="mu" style="margin-top:10px">GitHub Gist 토큰 (선택 · 동기화 상태: <span id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨":"미설정"))}</span>)</div>
-      <input type="password" value="${esc(S.ghToken)}" placeholder="ghp_..." onchange="svGhToken(this.value)" style="margin-top:4px">
-
-      <div class="row" style="margin-top:10px">
-        ${S.ghToken?`<button class="b" onclick="syncPush(true)">☁ 클라우드 저장</button><button class="b" onclick="syncPull(false)">⬇ 불러오기</button>`:""}
-        <button class="b" onclick="exportBackup()">💾 JSON 백업</button>
-        <button class="b" onclick="shareBackup()">🔗 백업 공유</button>
-        <label class="b" style="cursor:pointer">📂 복원<input type="file" accept=".json,application/json" onchange="importBackup(this)" style="display:none"></label>
-        <button class="b" onclick="exportAllDoc()">📄 전체 Word(.doc)</button>
+    <div class="card" style="margin-top:12px">
+      <div class="row" style="justify-content:space-between;margin:0">
+        <div>
+          <b>API 키 & 백업 / 동기화</b>
+          <span class="tag ${S.key?"ih":""}" style="margin-left:6px">${S.key?"API 키 연결됨":"API 키 미입력"}</span>
+        </div>
+        <button class="chip" onclick="S.apiOpen=!S.apiOpen;home()">${S.apiOpen?"간략히 접기 ▲":"설정·백업 열기 ▼"}</button>
       </div>
+      ${S.apiOpen?`
+        <div class="mu" style="margin-top:8px">Gemini API 키 (입력 즉시 자동 저장 · 별도 저장란 없음)</div>
+        <input type="password" value="${esc(S.key)}" placeholder="AIza..." oninput="svKey(this.value)" onchange="svKey(this.value)" style="margin-top:4px">
+
+        <div class="mu" style="margin-top:10px">GitHub Gist 토큰 (선택 · 동기화 상태: <span id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨":"미설정"))}</span>)</div>
+        <input type="password" value="${esc(S.ghToken)}" placeholder="ghp_..." onchange="svGhToken(this.value)" style="margin-top:4px">
+
+        <div class="row" style="margin-top:10px">
+          ${S.ghToken?`<button class="b" onclick="syncPush(true)">☁ 클라우드 저장</button><button class="b" onclick="syncPull(false)">⬇ 불러오기</button>`:""}
+          <button class="b" onclick="exportBackup()">💾 JSON 백업</button>
+          <button class="b" onclick="shareBackup()">🔗 백업 공유</button>
+          <label class="b" style="cursor:pointer">📂 복원<input type="file" accept=".json,application/json" onchange="importBackup(this)" style="display:none"></label>
+          <button class="b" onclick="exportAllDoc()">📄 전체 Word(.doc)</button>
+        </div>
+      `:""}
     </div>
   `;
   updateMicTestUI();
@@ -1130,52 +1145,61 @@ function testMenu(){
   const allSurvey=[...HOME_SURVEY,...ALL_ACTS];
   const allRp=[...HOME_SURVEY,...ALL_ACTS,...POOL];
   $("#app").innerHTML=`
-    <h1>항목별 집중 · 직접 입력</h1>
+    <h1>시험 선택</h1>
     <div class="card">
       <div class="row" style="justify-content:space-between">
-        <b>응시 모드</b>
-        ${modeButtonsHtml("testMenu")}
+        <b>채점 기준 & 응시 모드</b>
+        <div class="row" style="margin:0">
+          <button class="chip ${S.strict?"on":""}" onclick="togStrict(testMenu)">${S.strict?"🔥 실전 칼채점관 ON":"일반 채점"}</button>
+          ${modeButtonsHtml("testMenu")}
+        </div>
       </div>
+      <div class="mu" style="margin-top:4px"><b>실전 칼채점관:</b> 엄격한 등급 판정 · <b>실전모드:</b> 문제 글자 가림 · <b>학습모드:</b> 문제 글자 표시</div>
     </div>
 
     <div class="card">
-      <b>1. 서베이 집중 (3문항 콤보)</b>
-      <div class="row" style="margin-top:6px">
-        <select id="sel_survey" onchange="S.fSurvey=this.value">
+      <b>1. 항목별 시험 (3문항 집중)</b>
+      <div class="mu" style="margin-top:6px">서베이 집중 (3문항 콤보)</div>
+      <div class="row" style="margin-top:4px">
+        <select id="sel_survey" onchange="S.fSurvey=this.value" style="flex:1;min-width:180px">
           <option value="RANDOM" ${S.fSurvey==="RANDOM"?"selected":""}>🎲 랜덤 서베이 주제</option>
           ${allSurvey.map(t=>`<option value="${esc(t)}" ${S.fSurvey===t?"selected":""}>${esc(t)}</option>`).join("")}
         </select>
-        <button class="b p" onclick="startFocus('survey')">AI 서베이 집중 시작</button>
+        <button class="b p" onclick="startFocus('survey')">서베이 시작</button>
       </div>
-    </div>
 
-    <div class="card">
-      <b>2. 롤플레잉 집중 (3문항 연계)</b>
-      <div class="row" style="margin-top:6px">
-        <select id="sel_rp" onchange="S.fRp=this.value">
+      <div class="mu" style="margin-top:10px">롤플레잉 집중 (3문항 연계)</div>
+      <div class="row" style="margin-top:4px">
+        <select id="sel_rp" onchange="S.fRp=this.value" style="flex:1;min-width:180px">
           <option value="RANDOM" ${S.fRp==="RANDOM"?"selected":""}>🎲 랜덤 롤플레이 주제</option>
           ${allRp.map(t=>`<option value="${esc(t)}" ${S.fRp===t?"selected":""}>${esc(topicLabel(t))}</option>`).join("")}
         </select>
-        <button class="b p" onclick="startFocus('rp')">AI 롤플레이 집중 시작</button>
+        <button class="b p" onclick="startFocus('rp')">롤플레이 시작</button>
       </div>
-    </div>
 
-    <div class="card">
-      <b>3. 돌발 주제 집중 (3문항 콤보)</b>
-      <div class="row" style="margin-top:6px">
-        <select id="sel_unexp" onchange="S.fUnexp=this.value">
+      <div class="mu" style="margin-top:10px">돌발 주제 집중 (3문항 콤보)</div>
+      <div class="row" style="margin-top:4px">
+        <select id="sel_unexp" onchange="S.fUnexp=this.value" style="flex:1;min-width:180px">
           <option value="RANDOM" ${S.fUnexp==="RANDOM"?"selected":""}>🎲 랜덤 돌발 주제</option>
           ${POOL.map(t=>`<option value="${esc(t)}" ${S.fUnexp===t?"selected":""}>${esc(topicLabel(t))}</option>`).join("")}
         </select>
-        <button class="b p" onclick="startFocus('unexp')">AI 돌발 집중 시작</button>
+        <button class="b p" onclick="startFocus('unexp')">돌발 시작</button>
       </div>
     </div>
 
     <div class="card">
-      <b>4. 직접 입력 질문 모의고사</b>
+      <b>2. 실전 모의고사 (AI 출제 · 15문항)</b>
+      <div class="mu" style="margin-top:4px">선택한 서베이(${S.picks.length}개)와 돌발·롤플레이를 조합해 실제 시험과 동일한 15문항을 출제합니다.</div>
+      <div class="row" style="margin-top:8px">
+        <button class="b p" style="width:100%" onclick="start()">🤖 실전 모의고사 시작 (15문항 · ${S.playMode==="study"?"학습모드":"실전모드"})</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>3. 스크립트를 직접 입력하여 출제</b>
       <div class="mu">연습하고 싶은 영어 질문을 한 줄에 하나씩 입력하세요.</div>
       <textarea id="cq" oninput="svCustom(this.value)" placeholder="Tell me about a memorable trip you took.\nWhat do you usually do on weekends?" style="margin-top:6px">${esc(S.customTxt)}</textarea>
-      <div class="row" style="margin-top:8px"><button class="b p" onclick="startCustom()">직접 입력으로 시작</button></div>
+      <div class="row" style="margin-top:8px"><button class="b p" onclick="startCustom()">직접 입력 질문으로 시작</button></div>
     </div>
   `;
 }
@@ -1188,23 +1212,34 @@ function scoreFromEst(est){
 }
 
 function buildGrowthAndErrorBody(){
-  const recent5=S.hist.slice(-5);
-  const graphHtml=recent5.length?recent5.map((h,i)=>{
+  const targetHist=S.hist.filter(isMainOrCustomExam);
+  const recentExams=targetHist.slice(-5);
+  const graphHtml=recentExams.length?recentExams.map((h,i)=>{
     const items=h.items||[];
     const avgLv=overall(items);
     const pct=scoreFromEst(avgLv);
-    const num=S.hist.length-recent5.length+i+1;
+    const prevLv=i>0?overall(recentExams[i-1].items||[]):null;
+    const prevPct=prevLv?scoreFromEst(prevLv):null;
+    const diff=prevPct!==null?pct-prevPct:0;
+    const diffTag=i===0
+      ?`<span class="tag">기준 회차</span>`
+      :diff>0
+        ?`<span class="tag ih">▲ +${diff}%</span>`
+        :diff<0
+          ?`<span class="tag strict">▼ ${diff}%</span>`
+          :`<span class="tag">유지 0%</span>`;
     return `<div class="growth-row">
       <div class="growth-head">
-        <span><b>#${num} · ${esc(h.modeLabel||"모의고사")}</b> <span class="mu">(${new Date(h.ts).toLocaleDateString("ko-KR")})</span></span>
-        <span><b>${esc(avgLv)}</b> <span class="mu">(${pct}%)</span></span>
+        <span><b>${i+1}회차 · ${esc(h.modeLabel||"모의고사")}</b> <span class="mu">(${new Date(h.ts).toLocaleDateString("ko-KR")})</span></span>
+        <span>${diffTag} <b>${esc(avgLv)}</b> <span class="mu">(${pct}%)</span></span>
       </div>
       <div class="bar"><i style="width:${pct}%;background:${isIHPlus(avgLv)?"var(--ok)":"var(--ac)"}"></i></div>
     </div>`;
-  }).join(""):`<div class="mu" style="margin-top:6px">아직 채점된 시험 기록이 없습니다.</div>`;
+  }).join(""):`<div class="mu" style="margin-top:6px">AI 전체 모의고사 또는 직접 입력 시험 기록이 아직 없습니다. (항목별 집중 시험은 성장률 그래프에서 제외됩니다)</div>`;
 
   const cats={};
-  recent5.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{const k=g.cat||"other";cats[k]=(cats[k]||0)+1})}));
+  const recentAll=S.hist.slice(-5);
+  recentAll.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{const k=g.cat||"other";cats[k]=(cats[k]||0)+1})}));
   if(!Object.keys(cats).length){
     S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{const k=g.cat||"other";cats[k]=(cats[k]||0)+1})}));
   }
@@ -1222,9 +1257,9 @@ function buildGrowthAndErrorBody(){
 
   const targetLv=LV[S.lv];
   const lacks=[];
-  if(!recent5.length) lacks.push("실전 모의고사 또는 항목별 집중 시험 기록을 더 쌓아 현재 등급 기반선을 확보해야 합니다.");
+  if(!recentExams.length) lacks.push("AI 전체 모의고사 또는 직접 입력 스크립트 시험 기록을 쌓아 시간에 따른 등급 추이를 확인하세요.");
   else{
-    const curAvg=overall(recent5.flatMap(h=>h.items||[]));
+    const curAvg=overall(recentExams.flatMap(h=>h.items||[]));
     if(curAvg!=="-" && LV.indexOf(curAvg)<S.lv){
       lacks.push(`현재 추정 평균(${curAvg})이 목표 등급(${targetLv})보다 낮습니다. 답변 길이를 50초~1분 30초로 늘리고 시제 일관성과 연결어를 보완하세요.`);
     }
@@ -1242,7 +1277,8 @@ function buildGrowthAndErrorBody(){
 
   return `
     <div class="card">
-      <b>📈 최근 5회 이내 시험 결과 & 채점 기반 성장률</b>
+      <b>📈 시간에 따른 시험 성장률 (AI 전체 · 직접 입력 시험 대상)</b>
+      <div class="mu" style="margin-top:2px">항목별 3문항 집중 시험을 제외한 전체 모의고사·직접 입력 시험의 회차별 추이입니다.</div>
       ${graphHtml}
     </div>
     <div class="card">
@@ -1602,7 +1638,7 @@ function renderMasterCard(m, showSharedTop=false){
         <span class="tag">${esc(topicLabel(effectiveTopic(m)))}</span>
         <span class="tag">${tyTag(m.t)}</span>
       </div>
-      <div>${sharedOk?`<span class="tag shared">메모·공용 가능</span>`:""}</div>
+      <div>${sharedOk?`<span class="tag shared">공용 가능</span>`:""}</div>
     </div>
 
     ${showSharedTop?`<div class="meta-strip">
@@ -1617,7 +1653,7 @@ function renderMasterCard(m, showSharedTop=false){
           <option value="survey" ${grp==="survey"?"selected":""}>서베이</option>
           <option value="rp" ${grp==="rp"?"selected":""}>롤플레잉</option>
           <option value="unexp" ${grp==="unexp"?"selected":""}>돌발</option>
-          <option value="shared" ${sharedOk?"selected":""}>메모(공용)</option>
+          <option value="shared" ${sharedOk?"selected":""}>공용</option>
         </select>
       </div>
       <span class="mu">${new Date(m.ts).toLocaleDateString("ko-KR")}</span>
@@ -1657,7 +1693,7 @@ function renderMasterCard(m, showSharedTop=false){
     <div class="row no-print" style="margin-top:8px">
       <button class="b" onclick="S.editingMasterId='${m.id}';masters()">✏️ 수정</button>
       <button class="b" onclick="runMasterFeedbackOnly(${realIdx})">🤖 AI 수준 피드백</button>
-      <button class="chip ${sharedOk?"on":""}" onclick="togMasterShared(${realIdx})">${sharedOk?"메모·공용 ✓":"메모·공용 지정"}</button>
+      <button class="chip ${sharedOk?"on":""}" onclick="togMasterShared(${realIdx})">${sharedOk?"공용 지정 ✓":"공용 지정"}</button>
       <button class="b" onclick="speakText(${realIdx})">🔊</button>
       <button class="b" onclick="copyMaster(${realIdx})">복사</button>
       <button class="b" onclick="delMaster(${realIdx})">삭제</button>
@@ -1696,7 +1732,7 @@ function masters(){
     ["survey","서베이"],
     ["rp","롤플레잉"],
     ["unexp","돌발"],
-    ["shared","메모"]
+    ["shared","공용"]
   ];
   const counts={
     ALL:S.masters.length,
@@ -1724,16 +1760,23 @@ function masters(){
     }).join("");
     const memoArr=S.masters.filter(m=>isSharedOk(m));
     if(memoArr.length){
-      bodyHtml+=`<div class="group-h"><span>메모(공용 활용 스크립트)</span><span class="tag">${memoArr.length}개</span></div>`+memoArr.map(m=>renderMasterCard(m,true)).join("");
+      bodyHtml+=`<div class="group-h"><span>공용 활용 스크립트</span><span class="tag">${memoArr.length}개</span></div>`+memoArr.map(m=>renderMasterCard(m,true)).join("");
     }
   }else if(S.mFilter==="survey"){
     const filtered=S.masters.filter(m=>masterGroup(m)==="survey");
     bodyHtml=renderSurveyDropdownView(filtered);
   }else if(S.mFilter==="shared"){
     const filtered=S.masters.filter(m=>isSharedOk(m));
-    bodyHtml=filtered.length
+    const diffNotice=`<div class="card" style="border-color:var(--ac);background:var(--ac-soft)">
+      <b>💡 기록 탭의 '공용 이야기'와 무엇이 다른가요?</b>
+      <div class="mu" style="margin-top:4px;color:var(--tx)">
+        · <b>스크립트 탭 · 공용(현재 화면):</b> 실제 시험·연습에서 <b>완성·교정된 영어 스크립트</b> 중 여러 주제에 그대로 재활용할 수 있도록 지정해 모아둔 <b>실전 암기·응용용 완성본</b>입니다.<br>
+        · <b>기록 탭 · 공용 이야기:</b> 학습 과정에서 모은 <b>원본 경험 메모·초안</b>이나 과거 답변에서 추출한 <b>소재 아이디어 보관함</b>입니다.
+      </div>
+    </div>`;
+    bodyHtml=diffNotice+(filtered.length
       ?filtered.map(m=>renderMasterCard(m,true)).join("")
-      :'<div class="card mu">메모(공용 활용)로 지정된 스크립트가 없습니다. 각 스크립트 카드에서 <b>메모·공용 지정</b>을 눌러 추가해 보세요.</div>';
+      :'<div class="card mu">공용으로 지정된 스크립트가 없습니다. 각 스크립트 카드에서 <b>공용 지정</b>을 눌러 추가해 보세요.</div>');
   }else{
     const filtered=S.masters.filter(m=>masterGroup(m)===S.mFilter);
     bodyHtml=filtered.length
