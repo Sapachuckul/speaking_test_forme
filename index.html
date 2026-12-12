@@ -424,6 +424,13 @@ const S={
   micTest:{active:false,stream:null,ctx:null,raf:0,mr:null,chunks:[],url:"",msg:""}
 };
 
+function buildLearnerContext(){
+  const parts=[];
+  if(S.masters.length) parts.push(`Saved master scripts count: ${S.masters.length}`);
+  if(S.notes.length) parts.push(`Reusable stories: ${S.notes.slice(0,3).map(n=>n.t).join("; ")}`);
+  return parts.length?`\nLearner context: ${parts.join(" | ")}.`:"";
+}
+
 function stopDrill(){
   clearInterval(S.drill.iv);
   S.drill.iv=0;
@@ -933,6 +940,239 @@ const live=()=>{
   const full=currentDraftText();
   e.textContent=full||S.srStatus||"";
 };
+
+/* Home Screen */
+function home(){
+  nav("home");
+  const draft=loadObj("opic_draft_v1");
+  const actButtons=Object.entries(ACTS).map(([grp,arr])=>`
+    <div style="margin-top:8px">
+      <div class="mu" style="margin-bottom:4px"><b>${esc(grp)}</b></div>
+      <div class="row" style="margin:0">${arr.map(a=>{
+        const on=S.picks.includes(a);
+        return `<button class="chip ${on?"on":""}" onclick="togglePick('${esc(a)}')">${esc(a)}</button>`;
+      }).join("")}</div>
+    </div>
+  `).join("");
+
+  $("#app").innerHTML=`
+    <h1>OPIc 모의시험 트레이너</h1>
+    ${draft?`<div class="card" style="border-color:var(--ac);background:var(--ac-soft)">
+      <div class="row" style="justify-content:space-between">
+        <div><b>진행 중이던 시험 초안이 있습니다</b> <span class="mu">(${esc(draft.modeLabel||"모의고사")} · Q${(draft.i||0)+1}/${(draft.qs||[]).length})</span></div>
+        <div class="row" style="margin:0">
+          <button class="b p" onclick="resumeDraft()">이어하기</button>
+          <button class="b" onclick="clearDraft();home()">삭제</button>
+        </div>
+      </div>
+    </div>`:""}
+
+    <div class="menu-grid">
+      <button class="menu-btn" onclick="start()"><b>▶ 전체 모의고사 시작</b><span class="mu">15문항 · 서베이/돌발/롤플레이 · 자가 난이도 ${dif()}/6</span></button>
+      <button class="menu-btn" onclick="testMenu()"><b>🎯 항목별 집중 · 직접 입력</b><span class="mu">서베이 · 롤플레이 · 돌발 · 커스텀 질문</span></button>
+      <button class="menu-btn" onclick="masters()"><b>📑 정리본 (${S.masters.length})</b><span class="mu">전체/서베이/롤플레잉/돌발/공용 · 수정 & AI 피드백</span></button>
+      <button class="menu-btn" onclick="noteMenu()"><b>📓 노트 & 기록</b><span class="mu">시험 기록(${S.hist.length}) · 공용 이야기(${S.notes.length}) · 표현(${S.ex.length})</span></button>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <b>목표 등급 & 난이도 설정</b>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1;min-width:140px">
+          <div class="mu">목표 등급</div>
+          <select onchange="S.lv=+this.value;home()">
+            ${LV.map((x,idx)=>`<option value="${idx}" ${S.lv===idx?"selected":""}>${x}</option>`).join("")}
+          </select>
+        </div>
+        <div style="flex:1;min-width:140px">
+          <div class="mu">이전 등급 (선택)</div>
+          <select onchange="S.prev=+this.value;home()">
+            <option value="-1" ${S.prev===-1?"selected":""}>없음 / 첫 응시</option>
+            ${LV.map((x,idx)=>`<option value="${idx}" ${S.prev===idx?"selected":""}>${x}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <span class="mu">적용 자가 난이도: <b>${dif()} / 6</b></span>
+        <button class="chip ${S.strict?"on":""}" onclick="togStrict(home)">${S.strict?"🔥 실전 칼채점관 ON":"일반 채점 모드"}</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <b>서베이 활동 선택 (${S.picks.length}개 선택 · 3개 이상 권장)</b>
+        <button class="chip" onclick="S.picks=['영화 보기','공원 가기','콘서트 가기','음악 감상하기','조깅','걷기','집에서 보내는 휴가','국내여행','해외여행'];home()">기본값 복원</button>
+      </div>
+      ${actButtons}
+    </div>
+
+    <div class="card">
+      <b>🎙 마이크 & 스피커 점검</b>
+      <div id="mictest_box" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <b>API 키 & 백업 / 동기화</b>
+      <div class="mu" style="margin-top:4px">Gemini API 키 (문제 생성·채점·음성전사·업그레이드 피드백용)</div>
+      <input type="password" value="${esc(S.key)}" placeholder="AIza..." onchange="svKey(this.value)" style="margin-top:4px">
+
+      <div class="mu" style="margin-top:10px">GitHub Gist 토큰 (선택 · 동기화 상태: <span id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨":"미설정"))}</span>)</div>
+      <input type="password" value="${esc(S.ghToken)}" placeholder="ghp_..." onchange="svGhToken(this.value)" style="margin-top:4px">
+
+      <div class="row" style="margin-top:10px">
+        ${S.ghToken?`<button class="b" onclick="syncPush(true)">☁ 클라우드 저장</button><button class="b" onclick="syncPull(false)">⬇ 불러오기</button>`:""}
+        <button class="b" onclick="exportBackup()">💾 JSON 백업</button>
+        <button class="b" onclick="shareBackup()">🔗 백업 공유</button>
+        <label class="b" style="cursor:pointer">📂 복원<input type="file" accept=".json,application/json" onchange="importBackup(this)" style="display:none"></label>
+        <button class="b" onclick="exportAllDoc()">📄 전체 Word(.doc)</button>
+      </div>
+    </div>
+  `;
+  updateMicTestUI();
+}
+
+function togglePick(act){
+  if(S.picks.includes(act)) S.picks=S.picks.filter(x=>x!==act);
+  else S.picks.push(act);
+  home();
+}
+
+function testMenu(){
+  nav("testMenu");
+  const allSurvey=[...HOME_SURVEY,...ALL_ACTS];
+  const allRp=[...HOME_SURVEY,...ALL_ACTS,...POOL];
+  $("#app").innerHTML=`
+    <h1>항목별 집중 · 직접 입력</h1>
+    <div class="card">
+      <b>1. 서베이 집중 (3문항 콤보)</b>
+      <div class="row" style="margin-top:6px">
+        <select id="sel_survey" onchange="S.fSurvey=this.value">
+          <option value="RANDOM" ${S.fSurvey==="RANDOM"?"selected":""}>🎲 랜덤 서베이 주제</option>
+          ${allSurvey.map(t=>`<option value="${esc(t)}" ${S.fSurvey===t?"selected":""}>${esc(t)}</option>`).join("")}
+        </select>
+        <button class="b p" onclick="startFocus('survey')">서베이 집중 시작</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>2. 롤플레잉 집중 (3문항 연계)</b>
+      <div class="row" style="margin-top:6px">
+        <select id="sel_rp" onchange="S.fRp=this.value">
+          <option value="RANDOM" ${S.fRp==="RANDOM"?"selected":""}>🎲 랜덤 롤플레이 주제</option>
+          ${allRp.map(t=>`<option value="${esc(t)}" ${S.fRp===t?"selected":""}>${esc(topicLabel(t))}</option>`).join("")}
+        </select>
+        <button class="b p" onclick="startFocus('rp')">롤플레이 집중 시작</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>3. 돌발 주제 집중 (3문항 콤보)</b>
+      <div class="row" style="margin-top:6px">
+        <select id="sel_unexp" onchange="S.fUnexp=this.value">
+          <option value="RANDOM" ${S.fUnexp==="RANDOM"?"selected":""}>🎲 랜덤 돌발 주제</option>
+          ${POOL.map(t=>`<option value="${esc(t)}" ${S.fUnexp===t?"selected":""}>${esc(topicLabel(t))}</option>`).join("")}
+        </select>
+        <button class="b p" onclick="startFocus('unexp')">돌발 집중 시작</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>4. 직접 입력 질문 모의고사</b>
+      <div class="mu">연습하고 싶은 영어 질문을 한 줄에 하나씩 입력하세요.</div>
+      <textarea id="cq" oninput="svCustom(this.value)" placeholder="Tell me about a memorable trip you took.\nWhat do you usually do on weekends?" style="margin-top:6px">${esc(S.customTxt)}</textarea>
+      <div class="row" style="margin-top:8px"><button class="b p" onclick="startCustom()">직접 입력으로 시작</button></div>
+    </div>
+  `;
+}
+
+function noteMenu(sub){
+  nav("noteMenu");
+  if(sub) S.noteTab=sub;
+  const tab=S.noteTab;
+  const bar=`<div class="subtab">
+    <button class="chip ${tab==="growth"?"on":""}" onclick="noteMenu('growth')">성장·오류</button>
+    <button class="chip ${tab==="history"?"on":""}" onclick="noteMenu('history')">시험 기록 (${S.hist.length})</button>
+    <button class="chip ${tab==="stories"?"on":""}" onclick="noteMenu('stories')">공용 이야기 (${S.notes.length})</button>
+    <button class="chip ${tab==="expr"?"on":""}" onclick="noteMenu('expr')">표현 모음 (${S.ex.length})</button>
+  </div>`;
+
+  let body="";
+  if(tab==="history"){
+    body=S.hist.length?S.hist.slice().reverse().map((h,revIdx)=>{
+      const realIdx=S.hist.length-1-revIdx;
+      return `<div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div><b>#${S.hist.length-revIdx} · ${esc(h.modeLabel||"모의고사")}</b> <span class="tag">${LV[h.lv]||"IH"}</span> ${h.strict?`<span class="tag strict">칼채점</span>`:""}</div>
+          <span class="mu">${new Date(h.ts).toLocaleString("ko-KR")}</span>
+        </div>
+        <div class="mu">추정 평균: <b>${overall(h.items||[])}</b> · 문항 ${(h.items||[]).length}개</div>
+        <div class="row" style="margin-top:8px">
+          <button class="b p" onclick="openHistReport(${realIdx})">리포트 열기</button>
+          <button class="b" onclick="delHist(${realIdx})">삭제</button>
+        </div>
+      </div>`;
+    }).join(""):`<div class="card mu">저장된 시험 기록이 없습니다.</div>`;
+  }else if(tab==="stories"){
+    const minedHtml=S.mined.length?S.mined.map((m,idx)=>`
+      <div class="card" style="border-color:var(--sub)">
+        <div class="row" style="justify-content:space-between"><b>✨ ${esc(m.title)}</b><span class="tag">추출 후보</span></div>
+        <div class="mu">활용 가능 주제: ${esc(m.topics)} · 키워드: ${esc(m.keywords)}</div>
+        <p style="margin:6px 0">${esc(m.story)}</p>
+        <div class="row"><button class="b p" onclick="saveMined(${idx})">공용 이야기에 저장</button><button class="b" onclick="S.mined.splice(${idx},1);noteMenu('stories')">제외</button></div>
+      </div>
+    `).join(""):`<div class="card mu">추출된 에피소드가 없습니다. 위 '에피소드 추출' 버튼을 눌러 과거 답변에서 공용 이야기를 찾아보세요.</div>`;
+
+    body=`<div class="card">
+      <div class="row" style="justify-content:space-between"><b>공용 이야기 작성</b><button class="b" id="minebtn" onclick="mineStories()">✨ 에피소드 추출</button></div>
+      <input id="nt" placeholder="이야기 제목 (예: 공원 산책 & 기분 전환)" style="margin-top:6px">
+      <input id="nk" placeholder="핵심 영어 키워드 (예: park, fresh air, unwind)" style="margin-top:6px">
+      <textarea id="nf" placeholder="영어 이야기 전체 초안을 작성하세요." style="margin-top:6px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="b p" onclick="addNote()">이야기 저장</button></div>
+    </div>
+    ${minedHtml}
+    ${S.notes.map((n,i)=>`<div class="card">
+      <div class="row" style="justify-content:space-between"><b>${esc(n.t)}</b><button class="b" onclick="delNote(${i})">삭제</button></div>
+      ${n.k?`<div class="mu">키워드: ${esc(n.k)}</div>`:""}
+      <p>${esc(n.f)}</p>
+      <div class="row"><button class="b" onclick="fbNote(${i})">AI 피드백</button></div>
+      <div id="nf${i}" style="margin-top:6px">${n.g?mini(n.g):""}</div>
+    </div>`).join("")}`;
+  }else if(tab==="expr"){
+    body=`<div class="card">
+      <b>새 표현 저장</b>
+      <div class="row" style="margin-top:6px">
+        <input id="ee" placeholder="영어 표현 (예: take my mind off things)" style="flex:1;min-width:180px">
+        <input id="em" placeholder="뜻/메모 (예: 골치 아픈 생각 잊기)" style="flex:1;min-width:150px">
+        <button class="b p" onclick="addEx($('#ee').value,$('#em').value)">추가</button>
+      </div>
+    </div>
+    ${S.ex.length?S.ex.map((x,i)=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(x.e)}</b> ${x.m?`<span class="mu">- ${esc(x.m)}</span>`:""}</div><button class="b" onclick="S.ex.splice(${i},1);svE();noteMenu('expr')">삭제</button></div></div>`).join(""):`<div class="card mu">저장된 표현이 없습니다.</div>`}`;
+  }else{
+    const cats={};
+    S.hist.forEach(h=>(h.items||[]).forEach(x=>{if(!x.res)return;(x.res.grammar||[]).forEach(g=>{if(g.cat)cats[g.cat]=(cats[g.cat]||0)+1})}));
+    const sortedCats=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+    body=`<div class="card">
+      <b>누적 문법 오류 분포</b>
+      ${sortedCats.length?sortedCats.map(([k,c])=>`<div style="margin-top:6px"><span class="tag">${esc(CATKR[k]||k)}</span> <b>${c}회</b></div>`).join("")
+        :`<div class="mu" style="margin-top:6px">아직 누적된 문법 오류 데이터가 없습니다. 모의고사를 완료하면 여기에 집계됩니다.</div>`}
+    </div>`;
+  }
+
+  $("#app").innerHTML=`<h1>노트 & 기록</h1>${bar}${body}`;
+}
+
+function openHistReport(idx){
+  const h=S.hist[idx];if(!h)return;
+  S.items=(h.items||[]).map(x=>({...x,url:null}));
+  S.modeLabel=h.modeLabel||"모의고사";
+  S.lv=h.lv??S.lv;
+  report("", !!h.strict);
+}
+
+function delHist(idx){
+  S.hist.splice(idx,1);
+  store();
+  noteMenu("history");
+}
 
 /* Gemini API Helper (Text + Audio Transcription Fallback) */
 async function askAI(prompt, jsonMode=true){
