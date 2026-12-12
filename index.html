@@ -432,11 +432,16 @@ const isMainOrCustomExam=h=>{
   return isFullExam(h) || lbl.includes("직접 입력") || (Array.isArray(h.items) && h.items.some(x=>x.t===null));
 };
 
+function sanitizeApiKey(raw){
+  return String(raw||"").replace(/[^\x21-\x7E]/g,"").replace(/^["']+|["']+$/g,"").trim();
+}
+
 function loadArr(k){try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
 function loadObj(k){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v&&typeof v==="object"?v:null}catch(e){return null}}
 
 const S={
-  key:localStorage.getItem("opic_gemini_key")||"",
+  key:sanitizeApiKey(localStorage.getItem("opic_gemini_key")||""),
+  keyStatus:"",
   ghToken:localStorage.getItem("opic_gh_token")||"",
   gistId:localStorage.getItem("opic_gist_id")||"",
   syncMsg:"",
@@ -575,7 +580,43 @@ const store=()=>{
 const svN=()=>{try{localStorage.setItem("opic_notes_v1",JSON.stringify(S.notes))}catch(e){};syncPush()};
 const svE=()=>{try{localStorage.setItem("opic_ex_v1",JSON.stringify(S.ex))}catch(e){};syncPush()};
 const svM=()=>{try{localStorage.setItem("opic_masters_v1",JSON.stringify(S.masters))}catch(e){};syncPush()};
-const svKey=v=>{S.key=(v||"").trim();try{localStorage.setItem("opic_gemini_key",S.key)}catch(e){}};
+
+function svKey(v){
+  const cleaned=sanitizeApiKey(v);
+  S.key=cleaned;
+  S.keyStatus="";
+  try{localStorage.setItem("opic_gemini_key",S.key)}catch(e){}
+  const badge=$("#key_badge");
+  if(badge){
+    badge.className="tag "+(S.key?"ih":"");
+    badge.textContent=S.key?"API 키 입력됨":"API 키 미입력";
+  }
+}
+
+async function testApiKey(){
+  const inp=$("#gemini_key_inp");
+  if(inp) svKey(inp.value);
+  if(!S.key){
+    S.keyStatus="⚠️ API 키를 먼저 입력하세요.";
+    home();
+    return;
+  }
+  if(!S.key.startsWith("AIza")){
+    S.keyStatus="⚠️ 올바른 Gemini API 키 형식이 아닙니다 (보통 AIza로 시작합니다).";
+    home();
+    return;
+  }
+  S.keyStatus="🔄 Gemini 서버 연결 테스트 중…";
+  home();
+  try{
+    const out=await askAI("Reply with OK",false);
+    S.keyStatus="✅ 연결 성공! 유효한 API 키입니다 ("+(out||"OK").slice(0,15)+")";
+  }catch(e){
+    S.keyStatus="❌ 키 인증 실패: "+(e&&e.message?e.message:String(e))+" — Google AI Studio에서 새 키를 복사했는지, 키 제한(리퍼러)이 걸려 있지 않은지 확인하세요.";
+  }
+  home();
+}
+
 const svCustom=v=>{S.customTxt=v;try{localStorage.setItem("opic_custom_v1",v)}catch(e){}};
 function togStrict(renderFn){
   S.strict=!S.strict;
@@ -1020,7 +1061,7 @@ function buildCurrentStatusCard(){
   </div>`;
 }
 
-/* Home Screen: Current Status -> Mic&Speaker -> Target/Difficulty -> Survey -> Mode -> Tab Buttons -> Compact API Key & Backup/Sync */
+/* Home Screen */
 function home(){
   nav("home");
   const draft=loadObj("opic_draft_v1");
@@ -1110,13 +1151,17 @@ function home(){
       <div class="row" style="justify-content:space-between;margin:0">
         <div>
           <b>API 키 & 백업 / 동기화</b>
-          <span class="tag ${S.key?"ih":""}" style="margin-left:6px">${S.key?"API 키 연결됨":"API 키 미입력"}</span>
+          <span id="key_badge" class="tag ${S.key?"ih":""}" style="margin-left:6px">${S.key?"API 키 입력됨":"API 키 미입력"}</span>
         </div>
         <button class="chip" onclick="S.apiOpen=!S.apiOpen;home()">${S.apiOpen?"간략히 접기 ▲":"설정·백업 열기 ▼"}</button>
       </div>
       ${S.apiOpen?`
-        <div class="mu" style="margin-top:8px">Gemini API 키 (입력 즉시 자동 저장 · 별도 저장란 없음)</div>
-        <input type="password" value="${esc(S.key)}" placeholder="AIza..." oninput="svKey(this.value)" onchange="svKey(this.value)" style="margin-top:4px">
+        <div class="mu" style="margin-top:8px">Gemini API 키 (공백·특수문자 자동 정제 · 입력 즉시 자동 저장)</div>
+        <div class="row" style="margin-top:4px">
+          <input id="gemini_key_inp" type="password" value="${esc(S.key)}" placeholder="AIza..." oninput="svKey(this.value)" onchange="svKey(this.value)" style="flex:1;min-width:180px">
+          <button class="b p" onclick="testApiKey()">🔑 키 테스트</button>
+        </div>
+        ${S.keyStatus?`<div class="mu" style="margin-top:4px;color:var(--tx)">${esc(S.keyStatus)}</div>`:""}
 
         <div class="mu" style="margin-top:10px">GitHub Gist 토큰 (선택 · 동기화 상태: <span id="syncst">${esc(S.syncMsg||(S.ghToken?"연결됨":"미설정"))}</span>)</div>
         <input type="password" value="${esc(S.ghToken)}" placeholder="ghp_..." onchange="svGhToken(this.value)" style="margin-top:4px">
@@ -1395,8 +1440,9 @@ function parseLooseJson(rawText){
 }
 
 async function askAI(prompt, jsonMode=true){
-  if(!S.key) throw new Error("API 키가 없습니다.");
-  const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(S.key)}`;
+  const cleanKey=sanitizeApiKey(S.key);
+  if(!cleanKey) throw new Error("API 키가 없습니다.");
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(cleanKey)}`;
   const body={
     contents:[{parts:[{text:prompt}]}],
     generationConfig:jsonMode?{responseMimeType:"application/json",temperature:S.strict?0.25:0.4}:{temperature:0.5}
@@ -1423,11 +1469,12 @@ function blobToBase64(blob){
 }
 
 async function transcribeBlob(blob){
-  if(!S.key||!blob||blob.size<500) return "";
+  const cleanKey=sanitizeApiKey(S.key);
+  if(!cleanKey||!blob||blob.size<500) return {text:"",err:""};
   try{
     const b64=await blobToBase64(blob);
     const mime=(blob.type||"audio/webm").split(";")[0];
-    const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(S.key)}`;
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(cleanKey)}`;
     const body={
       contents:[{parts:[
         {text:"Transcribe the spoken English in this audio verbatim into plain English text. Output ONLY the exact spoken words without timestamps, comments, or translation. If there is no speech, output an empty string."},
@@ -1436,11 +1483,15 @@ async function transcribeBlob(blob){
       generationConfig:{temperature:0.1}
     };
     const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    if(!res.ok) return "";
+    if(!res.ok){
+      let detail="";
+      try{const errJson=await res.json();detail=errJson?.error?.message||""}catch(e){}
+      return {text:"",err:`HTTP ${res.status}${detail?" - "+detail:""}`};
+    }
     const data=await res.json();
-    return (data?.candidates?.[0]?.content?.parts?.[0]?.text||"").trim();
+    return {text:(data?.candidates?.[0]?.content?.parts?.[0]?.text||"").trim(),err:""};
   }catch(e){
-    return "";
+    return {text:"",err:e&&e.message?e.message:String(e)};
   }
 }
 
@@ -1588,7 +1639,7 @@ async function saveMasterEdit(idx, runAiAfter=true){
         svM();
       }
     }catch(e){
-      alert("AI 피드백 생성 중 오류가 발생했습니다. 수정 내용은 저장되었습니다.");
+      alert("AI 피드백 생성 중 오류가 발생했습니다: "+(e&&e.message?e.message:String(e)));
     }finally{
       S.masterUpgradeBusy="";
       masters();
@@ -1613,7 +1664,7 @@ async function runMasterFeedbackOnly(idx){
       svM();
     }
   }catch(e){
-    alert("AI 레벨 피드백 분석에 실패했습니다.");
+    alert("AI 레벨 피드백 분석에 실패했습니다: "+(e&&e.message?e.message:String(e)));
   }finally{
     S.masterUpgradeBusy="";
     masters();
@@ -2082,7 +2133,7 @@ function pauseAns(){
   S.pz=1;clearInterval(S.iv);
   flushInterim();
   try{S.mr&&S.mr.state==="recording"&&S.mr.pause()}catch(e){}
-  try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
+  try{if(S.sr){S.sr.onend=null;S.sr.onresult=null;S.sr.stop()}}catch(e){}
   const c=$("#ctl");if(c)c.innerHTML=ctl();
 }
 
@@ -2095,7 +2146,7 @@ function resume(){
 async function backHome(){
   clearInterval(S.iv);clearInterval(S.rv);
   try{speechSynthesis.cancel()}catch(e){}
-  try{if(S.sr){S.sr.onend=null;S.sr.stop()}}catch(e){}
+  try{if(S.sr){S.sr.onend=null;S.sr.onresult=null;S.sr.stop()}}catch(e){}
   S.interim="";S.ph=0;S.pz=0;await recStop();home();
 }
 
@@ -2153,6 +2204,10 @@ function flushInterim(){
     S.tx=(S.tx+" "+rem).replace(/\s+/g," ").trim();
     S.interim="";
   }
+  const domTxt=($("#live")?.textContent||"").trim();
+  if(!S.tx && domTxt && !domTxt.startsWith("🎙") && !domTxt.startsWith("⚠️")){
+    S.tx=domTxt.replace(/\s+/g," ").trim();
+  }
 }
 
 function sr(){
@@ -2163,13 +2218,16 @@ function sr(){
     return;
   }
   try{
-    if(S.sr){try{S.sr.onend=null;S.sr.onerror=null;S.sr.stop()}catch(e){}}
+    if(S.sr){try{S.sr.onend=null;S.sr.onerror=null;S.sr.onresult=null;S.sr.stop()}catch(e){}}
     S.sr=new R();S.sr.lang="en-US";S.sr.continuous=true;S.sr.interimResults=true;
     S.sr.onstart=()=>{
-      S.srStatus="🎙 듣는 중… 영어로 말씀해 주세요";
-      live();
+      if(S.ph===1){
+        S.srStatus="🎙 듣는 중… 영어로 말씀해 주세요";
+        live();
+      }
     };
     S.sr.onresult=e=>{
+      if(S.ph!==1) return;
       let p="";
       for(let i=e.resultIndex;i<e.results.length;i++){
         const tr=e.results[i][0].transcript.trim();
@@ -2181,6 +2239,7 @@ function sr(){
       live();
     };
     S.sr.onerror=e=>{
+      if(S.ph!==1) return;
       flushInterim();
       if(e.error==="not-allowed"||e.error==="service-not-allowed"){
         S.srStatus="⚠️ 브라우저 실시간 자막 차단됨 → 녹음은 정상 진행되며 종료 시 AI가 음성을 자동 인식합니다";
@@ -2192,8 +2251,9 @@ function sr(){
       live();
     };
     S.sr.onend=()=>{
+      if(S.ph!==1) return;
       flushInterim();
-      if(S.ph===1&&!S.pz)try{S.sr.start()}catch(e){}
+      if(!S.pz)try{S.sr.start()}catch(e){}
     };
     S.sr.start();
   }catch(e){
@@ -2232,18 +2292,22 @@ function recStop(){
 
 async function finish(){
   if(S.ph!==1)return;
+  flushInterim();
+  const capturedBeforeStop=currentDraftText();
   S.ph=2;S.pz=0;clearInterval(S.iv);
   try{speechSynthesis.cancel()}catch(e){}
   try{
     if(S.sr){
       S.sr.onend=null;
+      S.sr.onresult=null;
+      S.sr.onerror=null;
       S.sr.stop();
-      await new Promise(r=>setTimeout(r,250));
     }
   }catch(e){}
   flushInterim();
-  const finalTx=currentDraftText();
+  const finalTx=(currentDraftText()||capturedBeforeStop).replace(/\s+/g," ").trim();
   S.tx=finalTx;
+  S.interim="";
   live();
   const rec=await recStop();
   const idx=S.i;
@@ -2269,7 +2333,7 @@ function next(){
   }
 }
 
-/* per-question feedback (with automatic audio STT fallback) */
+/* per-question feedback (with automatic audio STT fallback & clear error separation) */
 const stc=g=>{const s=g.struct||{};return ["conclusion","reason","experience","closing"].map((k,j)=>`<span class="tag ${s[k]?"on":""}">${["결론·의견","이유","경험","마무리"][j]} ${s[k]?"✓":"✗"}</span>`).join("")+`<div class="mu">${esc(s.note||"")}</div>`};
 const mini=g=>`<b>피드백 ${S.strict?`<span class="tag strict">칼채점</span>`:""}</b><div>${stc(g)}</div><b>문법 오류</b>${lst((g.grammar||[]).slice(0,3))}<b>표현의 자연스러움</b>${lst((g.natural||[]).slice(0,2))}<p class="mu">${esc(g.fluency)}</p>`;
 
@@ -2289,24 +2353,36 @@ async function fbRun(i){
   if(!a){showFb(i,null);return}
   if(!S.key){showFb(i,null,"API 키가 없어 AI 즉시 피드백을 생략했습니다.");return}
 
+  let sttErr="";
   if(!a.tx.trim() && a.blob && a.blob.size>500){
     showFb(i,"wait","실시간 텍스트가 비어 있어 녹음 오디오에서 AI가 직접 음성을 변환하는 중…");
-    const stt=await transcribeBlob(a.blob);
-    if(stt){
-      a.tx=stt;
-      if(S.i===i){S.tx=stt;S.interim="";live()}
+    const sttRes=await transcribeBlob(a.blob);
+    if(sttRes.text){
+      a.tx=sttRes.text;
+      if(S.i===i){S.tx=sttRes.text;S.interim="";live()}
       saveDraft();
+    }else if(sttRes.err){
+      sttErr=sttRes.err;
     }
   }
 
   if(!a.tx.trim()){
-    showFb(i,null,"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)");
+    if(sttErr){
+      showFb(i,null,`오디오 음성 변환 API 오류: ${sttErr} (홈 화면에서 API 키를 점검하거나 다음 화면에서 직접 텍스트를 입력해 주세요)`);
+    }else{
+      showFb(i,null,"녹음된 음성에서 영어 발화가 감지되지 않았습니다. (다음 화면에서 직접 입력해 채점할 수 있습니다)");
+    }
     return;
   }
 
   S.fbTx[i]=a.tx;
   showFb(i,"wait","AI가 답변을 분석하는 중… 기다리지 않고 다음 문제로 넘어가도 됩니다.");
-  S.fb[i]=one(q,a.tx).then(g=>{S.fb[i]=g;showFb(i,g);return g});
+  S.fb[i]=one(q,a.tx)
+    .then(g=>{S.fb[i]=g;showFb(i,g);return g})
+    .catch(err=>{
+      showFb(i,null,`AI 피드백 분석 오류: ${err&&err.message?err.message:String(err)}`);
+      return null;
+    });
 }
 
 /* edit */
@@ -2344,13 +2420,18 @@ ${strictRubric}
 Analyze the sentences actually spoken. If the answer is very short (under 5 words), explain why it is insufficient for ${LV[S.lv]} and suggest how to expand it. Never rewrite the whole answer into a model answer; point out only parts to fix. Explanations in Korean, examples in English.
 Reply with ONLY JSON:
 {"grammar":[{"orig":"","cat":"tense|article|number|preposition|be-verb|other","why":"","fix":""}],"natural":[{"orig":"","why":"","fix":""}],"fluency":"unnecessary repetition, awkward connections, causes of breaks","structure":"whether it answered the question, task completion count, and paragraph flow","fit":"cold, specific diagnosis of whether it reaches ${LV[S.lv]} and exact gaps to fix","phrases":["2-3 useful expressions for this topic with short Korean gloss"],"struct":{"conclusion":true,"reason":true,"experience":true,"closing":true,"note":"one Korean line on whether it follows conclusion/opinion -> reason -> experience -> closing"},"est":"one of ${LV.join("|")}"}`;
+  let lastErr=null;
   for(let k=0;k<2;k++){
     try{
       const raw=await askAI(P,true);
       const norm=normFb(raw);
       if(norm) return norm;
-    }catch(e){}
+    }catch(e){
+      lastErr=e;
+      if(e&&String(e.message).includes("HTTP 400")) throw e;
+    }
   }
+  if(lastErr) throw lastErr;
   return null;
 }
 
@@ -2361,13 +2442,15 @@ async function grade(){
     S.ans[i]=Object.assign(S.ans[i]||{},{tx:e?e.value.trim():""});
   });
 
+  let sttErrMsg="";
   if(S.key){
     const needStt=S.qs.map((q,i)=>i).filter(i=>!S.ans[i].tx && S.ans[i].blob && S.ans[i].blob.size>500);
     if(needStt.length){
       $("#app").innerHTML=`<div class="card"><b>녹음 파일에서 누락된 음성 인식 중…</b><div class="mu">${needStt.length}개 문항 변환 중</div></div>`;
       for(const i of needStt){
-        const stt=await transcribeBlob(S.ans[i].blob);
-        if(stt) S.ans[i].tx=stt;
+        const sttRes=await transcribeBlob(S.ans[i].blob);
+        if(sttRes.text) S.ans[i].tx=sttRes.text;
+        else if(sttRes.err && !sttErrMsg) sttErrMsg=sttRes.err;
       }
     }
   }
@@ -2384,12 +2467,17 @@ async function grade(){
 
   const todo=S.items.filter(x=>x.tx.trim().length>0);
   let done=0;
+  let gradeErrMsg=sttErrMsg;
   $("#app").innerHTML=`<div class="card"><b>${S.strict?"🔥 실전 칼채점관 모드로 채점 중…":"AI 채점 중…"}</b><div class="mu" id="gp">0 / ${todo.length} 완료</div></div>`;
 
   for(let i=0;i<todo.length;i+=3){
     await Promise.allSettled(todo.slice(i,i+3).map(async it=>{
       const k=S.qs.findIndex(q=>q.n===it.n);
-      it.res=(S.fb[k]&&S.fbTx[k]===it.tx)?await S.fb[k]:await one(it,it.tx);
+      try{
+        it.res=(S.fb[k]&&S.fbTx[k]===it.tx)?await S.fb[k]:await one(it,it.tx);
+      }catch(e){
+        if(!gradeErrMsg) gradeErrMsg=e&&e.message?e.message:String(e);
+      }
       done++;
       const g=$("#gp");if(g)g.textContent=done+" / "+todo.length+" 완료";
     }));
@@ -2405,7 +2493,10 @@ async function grade(){
 
   S.hist.push({ts:Date.now(),lv:S.lv,strict:S.strict,kind:S.examKind,modeLabel:S.modeLabel,items:S.items.map(x=>({n:x.n,t:x.t,topic:x.topic,q:x.q,tx:x.tx,res:x.res}))});
   store();
-  report(autoSaved>0?`🎉 IH 등급 이상 달성 답변 ${autoSaved}개가 자동으로 '스크립트' 탭에 저장되었습니다!`:"", S.strict);
+  const topNote=gradeErrMsg
+    ?`⚠️ AI 채점 중 오류가 발생했습니다: ${gradeErrMsg} (홈 화면에서 API 키와 '키 테스트' 상태를 확인해 주세요)`
+    :(autoSaved>0?`🎉 IH 등급 이상 달성 답변 ${autoSaved}개가 자동으로 '스크립트' 탭에 저장되었습니다!`:"");
+  report(topNote, S.strict);
 }
 
 /* report */
@@ -2432,9 +2523,10 @@ function report(note, wasStrict=S.strict){
   const it=S.items,cats={};
   it.forEach(x=>x.res&&(x.res.grammar||[]).forEach(g=>cats[g.cat]=(cats[g.cat]||0)+1));
   const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(e=>`${CATKR[e[0]]||e[0]} ${e[1]}회`).join(" · ");
+  const isErrNote=note&&note.startsWith("⚠️");
   $("#app").innerHTML=`<h1>채점 리포트 <span class="tag">${esc(S.modeLabel)}</span> ${wasStrict?`<span class="tag strict">🔥 칼채점 적용</span>`:""}</h1><div class="card"><div class="mu">목표 ${LV[S.lv]} · AI 문항 평균 참고 등급</div><div style="font-size:30px;font-weight:800">${overall(it)}</div>
   ${cs?`<div class="mu">반복 오류: ${cs}</div>`:""}
-  ${note?`<p style="color:var(--ok);font-weight:600">${esc(note)}</p>`:""}
+  ${note?`<p style="color:${isErrNote?"var(--bad)":"var(--ok)"};font-weight:600">${esc(note)}</p>`:""}
   <div class="row no-print">
     <button class="b" onclick="exportReportDoc()">📄 Word(.doc)</button>
     <button class="b" onclick="window.print()">🖨 PDF 저장</button>
